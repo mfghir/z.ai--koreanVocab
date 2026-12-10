@@ -1,0 +1,22 @@
+{
+  "name": "فلش‌کارت کره‌ای",
+  "short_name": "کره‌ای",
+  "description": "مرور لغات کره‌ای با تصویر و تلفظ صوتی، آزمون و پیگیری پیشرفت — آفلاین",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f5fb",
+  "theme_color": "#4f46e5",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icons/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "مرور لغت‌ها", "url": "/review" },
+    { "name": "آزمون", "url": "/quiz" },
+    { "name": "ساخت با هوش مصنوعی", "url": "/ai" }
+  ]
+}
