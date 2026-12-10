@@ -1,0 +1,44 @@
+import { NextRequest, NextResponse } from "next/server";
+import ZAI from "z-ai-web-dev-sdk";
+
+export const maxDuration = 300;
+
+export async function POST(req: NextRequest) {
+  let zai;
+  try {
+    zai = await ZAI.create();
+  } catch {
+    return NextResponse.json(
+      { error: "سرویس هوش مصنوعی در دسترس نیست (پیکربندی SDK را بررسی کنید)" },
+      { status: 503 }
+    );
+  }
+
+  let body: { korean?: string; english?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "درخواست نامعتبر است" }, { status: 400 });
+  }
+
+  const korean = (body.korean ?? "").trim();
+  const english = (body.english ?? "").trim();
+  if (!korean) {
+    return NextResponse.json({ error: "کلمه ارسال نشده است" }, { status: 400 });
+  }
+
+  const prompt =
+    `Flat cute minimal vector illustration for the Korean vocabulary word "${korean}"` +
+    (english ? ` (meaning: ${english})` : "") +
+    `. Soft pastel colors, single centered subject, clean light background, no text, no letters, no watermark. Style: friendly educational flashcard art.`;
+
+  try {
+    const res = await zai.images.generations.create({ prompt, size: "1024x1024" });
+    const b64 = res.data?.[0]?.base64;
+    if (!b64) throw new Error("تصویری تولید نشد");
+    return NextResponse.json({ image: b64 });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "خطای نامشخص در تولید تصویر";
+    return NextResponse.json({ error: msg }, { status: 502 });
+  }
+}
