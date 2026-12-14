@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { toFaDigits } from "@/lib/data";
+import { useI18n } from "@/components/I18nProvider";
 import { deleteDeck, getDecks, saveDeck } from "@/lib/storage";
 import { fileToResizedDataUrl, shrinkDataUrl } from "@/lib/media";
 import type { CustomDeck } from "@/lib/types";
@@ -28,6 +28,7 @@ const EXAMPLE_TEXT = `예:
 ۱۰ لغت مهم درباره‌ی آشپزی کره‌ای`;
 
 export default function AiPage() {
+  const { t, num } = useI18n();
   const [tab, setTab] = useState<"text" | "image">("text");
   const [text, setText] = useState("");
   const [image, setImage] = useState<string | null>(null);
@@ -35,7 +36,7 @@ export default function AiPage() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<DraftCard[] | null>(null);
-  const [deckName, setDeckName] = useState("دسته‌ی جدید");
+  const [deckName, setDeckName] = useState("");
   const [decks, setDecks] = useState<CustomDeck[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -49,9 +50,31 @@ export default function AiPage() {
       const dataUrl = await fileToResizedDataUrl(f, 1280, 0.82);
       setImage(dataUrl);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "خطا در خواندن تصویر");
+      setError(e instanceof Error ? e.message : t("ai.errorGeneric"));
     }
   }
+
+  /* paste an image from the clipboard (Ctrl+V / Cmd+V) — switches to the image tab */
+  useEffect(() => {
+    async function onPaste(e: ClipboardEvent) {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const it of Array.from(items)) {
+        if (it.type.startsWith("image/")) {
+          const f = it.getAsFile();
+          if (f) {
+            e.preventDefault();
+            setTab("image");
+            await pickImage(f);
+          }
+          break;
+        }
+      }
+    }
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function generate() {
     setBusy(true);
@@ -68,16 +91,16 @@ export default function AiPage() {
         body: JSON.stringify(body),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "ساخت فلش‌کارت ناموفق بود");
+      if (!res.ok) throw new Error(data.error ?? t("ai.errorGeneric"));
       const cards: DraftCard[] = (data.cards ?? []).map((c: DraftCard) => ({
         ...c,
         emoji: c.emoji || "🇰🇷",
       }));
-      if (!cards.length) throw new Error("هیچ لغتی پیدا نشد؛ ورودی را کامل‌تر کن.");
+      if (!cards.length) throw new Error(t("ai.noWords"));
       setDrafts(cards);
-      setStatus(`${toFaDigits(cards.length)} فلش‌کارت ساخته شد — بازبینی کن و ذخیره کن`);
+      setStatus(t("ai.generated", { n: num(cards.length) }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "خطای نامشخص");
+      setError(e instanceof Error ? e.message : t("ai.errorGeneric"));
     } finally {
       setBusy(false);
     }
@@ -98,11 +121,11 @@ export default function AiPage() {
         body: JSON.stringify({ korean: card.korean, english: card.english ?? "" }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "ساخت تصویر ناموفق بود");
+      if (!res.ok) throw new Error(data.error ?? t("ai.errorGeneric"));
       const small = await shrinkDataUrl(`data:image/png;base64,${data.image}`, 320, 0.8);
       patch(i, "img", small);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "خطا در ساخت تصویر");
+      setError(e instanceof Error ? e.message : t("ai.errorGeneric"));
     } finally {
       patch(i, "illustrating", "");
     }
@@ -120,7 +143,7 @@ export default function AiPage() {
     const id = `d${Date.now().toString(36)}`;
     saveDeck({
       id,
-      name: deckName.trim() || "دسته‌ی جدید",
+      name: deckName.trim() || t("ai.newDeck"),
       createdAt: Date.now(),
       cards: drafts.map(({ illustrating, ...c }) => c),
     });
@@ -128,7 +151,7 @@ export default function AiPage() {
     setDrafts(null);
     setText("");
     setImage(null);
-    setStatus(`ذخیره شد! از صفحه‌ی «مرور» یا «آزمون» قابل استفاده است.`);
+    setStatus(t("ai.savedMsg"));
   }
 
   function removeDeck(id: string) {
@@ -139,11 +162,8 @@ export default function AiPage() {
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <h1 className="text-xl font-extrabold text-slate-800">ساخت فلش‌کارت با هوش مصنوعی ✨</h1>
-        <p className="mt-1 text-xs leading-5 text-slate-400">
-          متن لغت‌ها را بچسبان یا عکس صفحه‌ی کتاب/فلش‌کارت را بفرست؛ برنامه خودش کلمه، معنی فارسی و انگلیسی،
-          مثال و تصویر را می‌سازد.
-        </p>
+        <h1 className="text-xl font-extrabold text-slate-800">{t("ai.title")}</h1>
+        <p className="mt-1 text-xs leading-5 text-slate-400">{t("ai.subtitle")}</p>
       </header>
 
       {/* tabs */}
@@ -152,13 +172,13 @@ export default function AiPage() {
           onClick={() => setTab("text")}
           className={`rounded-xl py-2.5 text-sm font-bold transition ${tab === "text" ? "bg-indigo-600 text-white shadow" : "text-slate-500"}`}
         >
-          📝 از متن
+          {t("ai.tabText")}
         </button>
         <button
           onClick={() => setTab("image")}
           className={`rounded-xl py-2.5 text-sm font-bold transition ${tab === "image" ? "bg-indigo-600 text-white shadow" : "text-slate-500"}`}
         >
-          📷 از عکس
+          {t("ai.tabImage")}
         </button>
       </div>
 
@@ -185,12 +205,13 @@ export default function AiPage() {
             className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-indigo-200 bg-indigo-50/40 py-8 text-sm font-bold text-indigo-500 transition hover:border-indigo-400"
           >
             <span className="text-4xl">📷</span>
-            انتخاب یا گرفتن عکس
+            {t("ai.pick")}
           </button>
+          <p className="text-center text-[11px] text-slate-400">📋 {t("ai.pasteHint")}</p>
           {image && (
             <div className="relative mx-auto">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={image} alt="پیش‌نمایش" className="max-h-56 rounded-2xl shadow-sm" />
+              <img src={image} alt="" className="max-h-56 rounded-2xl shadow-sm" />
               <button
                 onClick={() => setImage(null)}
                 className="absolute -left-2 -top-2 h-8 w-8 rounded-full bg-rose-500 text-sm font-bold text-white shadow"
@@ -207,13 +228,13 @@ export default function AiPage() {
         disabled={busy || (tab === "text" ? !text.trim() : !image)}
         className="rounded-2xl bg-gradient-to-l from-indigo-600 to-violet-600 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-indigo-200 transition active:scale-95 disabled:opacity-40"
       >
-        {busy ? "در حال ساخت…" : "ساخت فلش‌کارت‌ها 🤖"}
+        {busy ? t("ai.generating") : t("ai.generate")}
       </button>
 
       {busy && (
         <div className="flex items-center justify-center gap-2 rounded-2xl bg-indigo-50 py-3 text-xs font-bold text-indigo-500">
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-300 border-t-indigo-600" />
-          دارم لغت‌ها را پیدا می‌کنم… چند لحظه صبر کن
+          {t("ai.searching")}
         </div>
       )}
 
@@ -221,7 +242,7 @@ export default function AiPage() {
         <p className="rounded-2xl bg-rose-50 p-3 text-xs leading-5 text-rose-600 ring-1 ring-rose-200">
           ⚠️ {error}
           <br />
-          <span className="text-rose-400">ساخت با هوش مصنوعی به اینترنت نیاز دارد.</span>
+          <span className="text-rose-400">{t("home.footer2")}</span>
         </p>
       )}
       {!busy && !error && status && <p className="rounded-2xl bg-emerald-50 p-3 text-xs font-bold text-emerald-600">✓ {status}</p>}
@@ -230,16 +251,16 @@ export default function AiPage() {
       {drafts && drafts.length > 0 && (
         <section className="flex flex-col gap-3 rounded-3xl bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-extrabold text-slate-700">بازبینی و ویرایش</h2>
+            <h2 className="text-sm font-extrabold text-slate-700">{t("ai.reviewEdit")}</h2>
             <button onClick={illustrateAll} className="rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-bold text-violet-600 ring-1 ring-violet-200">
-              🎨 تصویر برای همه
+              {t("ai.illustrateAll")}
             </button>
           </div>
           <input
             value={deckName}
             onChange={(e) => setDeckName(e.target.value)}
             className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
-            placeholder="نام دسته"
+            placeholder={t("ai.deckNamePh")}
           />
           <div className="flex max-h-[420px] flex-col gap-2 overflow-y-auto">
             {drafts.map((c, i) => (
@@ -262,7 +283,7 @@ export default function AiPage() {
                   <button
                     onClick={() => illustrate(i)}
                     disabled={!!c.illustrating}
-                    title="ساخت تصویر هوشمند"
+                    title={t("ai.illustrateOne")}
                     className="shrink-0 rounded-full bg-violet-100 px-2.5 py-1.5 text-xs transition active:scale-95 disabled:opacity-40"
                   >
                     {c.illustrating ? "…" : "🎨"}
@@ -272,13 +293,13 @@ export default function AiPage() {
                   <input
                     value={c.persian ?? ""}
                     onChange={(e) => patch(i, "persian", e.target.value)}
-                    placeholder="معنی فارسی"
+                    placeholder={t("ai.meaningPh")}
                     className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-indigo-400"
                   />
                   <input
                     value={c.english ?? ""}
                     onChange={(e) => patch(i, "english", e.target.value)}
-                    placeholder="English"
+                    placeholder={t("ai.englishPh")}
                     dir="ltr"
                     className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-indigo-400"
                   />
@@ -292,7 +313,7 @@ export default function AiPage() {
             ))}
           </div>
           <button onClick={save} className="rounded-2xl bg-emerald-500 py-3 text-sm font-extrabold text-white shadow transition active:scale-95">
-            ذخیره دسته ({toFaDigits(drafts.length)} کارت) ✓
+            {t("ai.saveDeck", { n: num(drafts.length) })}
           </button>
         </section>
       )}
@@ -300,26 +321,26 @@ export default function AiPage() {
       {/* saved decks */}
       {decks.length > 0 && (
         <section className="rounded-3xl bg-white p-4 shadow-sm">
-          <h2 className="mb-3 text-sm font-extrabold text-slate-700">دسته‌های من</h2>
+          <h2 className="mb-3 text-sm font-extrabold text-slate-700">{t("ai.myDecks")}</h2>
           <ul className="flex flex-col gap-2">
             {decks.map((d) => (
               <li key={d.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2.5">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-slate-700">{d.name}</p>
-                  <p className="text-[11px] text-slate-400">{toFaDigits(d.cards.length)} کارت</p>
+                  <p className="text-[11px] text-slate-400">{t("ai.cardsUnit", { n: num(d.cards.length) })}</p>
                 </div>
                 <div className="flex shrink-0 gap-1.5">
                   <Link
                     href={`/review?deck=custom:${d.id}`}
                     className="rounded-full bg-indigo-50 px-3 py-1.5 text-[11px] font-bold text-indigo-600"
                   >
-                    مرور
+                    {t("ai.review")}
                   </Link>
                   <Link
                     href={`/quiz?deck=custom:${d.id}`}
                     className="rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-600"
                   >
-                    آزمون
+                    {t("ai.quiz")}
                   </Link>
                   <button onClick={() => removeDeck(d.id)} className="rounded-full bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-500">
                     ✕
@@ -331,9 +352,7 @@ export default function AiPage() {
         </section>
       )}
 
-      <p className="pb-2 text-center text-[11px] leading-5 text-slate-400">
-        مرور و آزمون دسته‌ها آفلاین کار می‌کند؛ فقط «ساخت» و «تصویر هوشمند» به اینترنت نیاز دارند.
-      </p>
+      <p className="pb-2 text-center text-[11px] leading-5 text-slate-400">{t("ai.offlineNote")}</p>
     </div>
   );
 }
