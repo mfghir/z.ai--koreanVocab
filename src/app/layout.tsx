@@ -3,6 +3,7 @@ import { Vazirmatn, Noto_Sans_KR } from "next/font/google";
 import "./globals.css";
 import BottomNav from "@/components/BottomNav";
 import ServiceWorker from "@/components/ServiceWorker";
+import SyncBoot from "@/components/SyncBoot";
 
 const vazir = Vazirmatn({
   subsets: ["arabic"],
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="mx-auto w-full max-w-3xl px-4 pb-24 pt-5">{children}</main>
         <BottomNav />
         <ServiceWorker />
+        <SyncBoot />
       </body>
     </html>
   );

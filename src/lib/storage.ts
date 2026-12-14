@@ -1,6 +1,7 @@
 "use client";
 
 import { DEFAULT_SETTINGS, type Card, type CustomDeck, type QuizRecord, type CardProgress, type Settings } from "./types";
+import { scheduleCloudPush } from "./sync";
 
 const K = {
   progress: "kv:progress:v1",
@@ -24,6 +25,7 @@ function saveJSON(key: string, value: unknown) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    scheduleCloudPush();
   } catch {
     /* quota exceeded — ignore */
   }
@@ -55,6 +57,7 @@ export function markCard(key: string, known: boolean) {
 
 export function resetAll() {
   for (const key of Object.values(K)) window.localStorage.removeItem(key);
+  scheduleCloudPush(0);
 }
 
 /* ---------------- quiz history ---------------- */
