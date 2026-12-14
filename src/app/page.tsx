@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import ProgressRing from "@/components/ProgressRing";
 import { useI18n } from "@/components/I18nProvider";
-import { allDecks, builtInCards } from "@/lib/data";
-import { deckDisplayName } from "@/lib/i18n";
-import { getActivityDays, getProgress, getQuizHistory, getStreak } from "@/lib/storage";
+import { allDecks, smartDeck, smartPool } from "@/lib/data";
+import { CONTENT_LANGS, deckDisplayName } from "@/lib/i18n";
+import { getActivityDays, getContentLang, getProgress, getQuizHistory, getStreak, saveContentLang } from "@/lib/storage";
 import type { Deck, PackLang, QuizRecord } from "@/lib/types";
 
 interface Stats {
@@ -19,12 +19,6 @@ interface Stats {
   quizzes: number;
   lastQuiz?: QuizRecord;
 }
-
-const LANG_SECTIONS: { lang: PackLang; key: "home.langKo" | "home.langZh" | "home.langEn" }[] = [
-  { lang: "ko", key: "home.langKo" },
-  { lang: "zh", key: "home.langZh" },
-  { lang: "en", key: "home.langEn" },
-];
 
 function DayCard({ deck, known }: { deck: Deck; known: number }) {
   const { t, num } = useI18n();
@@ -65,17 +59,23 @@ function DayCard({ deck, known }: { deck: Deck; known: number }) {
 export default function HomePage() {
   const { t, num } = useI18n();
   const [stats, setStats] = useState<Stats | null>(null);
-  const decks = useMemo(() => allDecks(), []);
-  const customs = useMemo(() => decks.filter((d) => d.kind === "custom"), [decks]);
+  const [cl, setCl] = useState<PackLang>("ko");
 
+  useEffect(() => {
+    setCl(getContentLang());
+  }, []);
+
+  // recompute stats whenever the selected language changes
   useEffect(() => {
     const progress = getProgress();
     const quizzes = getQuizHistory();
+    const pool = smartPool(cl);
     const perDeck: Stats["perDeck"] = {};
     let known = 0;
+    let seen = 0;
     let c = 0;
     let w = 0;
-    for (const card of builtInCards) {
+    for (const card of pool) {
       const p = progress[card.key];
       const d = (perDeck[card.deckId] ??= { known: 0, total: 0 });
       d.total++;
@@ -83,12 +83,13 @@ export default function HomePage() {
         known++;
         d.known++;
       }
+      if (p?.s) seen++;
       c += p?.c ?? 0;
       w += p?.w ?? 0;
     }
     setStats({
       known,
-      seen: Object.values(progress).filter((p) => p.s > 0).length,
+      seen,
       accuracy: c + w > 0 ? Math.round((c / (c + w)) * 100) : null,
       streak: getStreak(),
       activeDays: getActivityDays(),
@@ -96,7 +97,16 @@ export default function HomePage() {
       quizzes: quizzes.length,
       lastQuiz: quizzes[0],
     });
-  }, []);
+  }, [cl]);
+
+  const smart = useMemo(() => smartDeck(cl), [cl]);
+  const dayDecks = useMemo(() => allDecks().filter((d) => d.kind === "day" && (d.lang ?? "ko") === cl), [cl]);
+  const customs = useMemo(() => allDecks().filter((d) => d.kind === "custom" && (d.lang ?? "ko") === cl), [cl]);
+
+  function pick(lang: PackLang) {
+    setCl(lang);
+    saveContentLang(lang);
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -110,7 +120,7 @@ export default function HomePage() {
             <h1 className="mt-1 text-2xl font-extrabold">{t("home.hello")} 👋</h1>
             <p className="mt-1 text-sm text-indigo-100">{t("home.tagline")}</p>
             <div className="mt-3 flex gap-2">
-              <Link href="/review" className="rounded-full bg-white px-4 py-2 text-xs font-extrabold text-indigo-600 shadow transition active:scale-95">
+              <Link href={`/review?deck=smart:${cl}`} className="rounded-full bg-white px-4 py-2 text-xs font-extrabold text-indigo-600 shadow transition active:scale-95">
                 {t("home.startReview")}
               </Link>
               <Link href="/quiz" className="rounded-full bg-white/15 px-4 py-2 text-xs font-bold text-white ring-1 ring-white/30 transition active:scale-95">
@@ -127,17 +137,67 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* language picker — list */}
+      <section className="rounded-3xl bg-white p-4 shadow-sm">
+        <h2 className="text-sm font-extrabold text-slate-700">{t("home.pickLang")}</h2>
+        <div className="mt-3 flex flex-col gap-2">
+          {CONTENT_LANGS.map(({ code, labelKey }) => {
+            const active = cl === code;
+            const n = smartPool(code).length;
+            return (
+              <button
+                key={code}
+                onClick={() => pick(code)}
+                className={`flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-extrabold transition ${
+                  active
+                    ? "bg-gradient-to-l from-indigo-600 to-violet-600 text-white shadow shadow-indigo-200"
+                    : "bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:ring-indigo-300"
+                }`}
+              >
+                <span>{t(labelKey)}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${active ? "bg-white/20" : "bg-slate-200 text-slate-500"}`}>
+                  {t("home.langWords", { n: num(n) })}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* smart review — the default mode */}
+      <section className="rise relative overflow-hidden rounded-3xl bg-gradient-to-bl from-emerald-500 via-emerald-500 to-teal-600 p-5 text-white shadow-lg shadow-emerald-200">
+        <div className="absolute -right-8 -top-10 h-36 w-36 rounded-full bg-white/10" />
+        <div className="relative flex items-start gap-3">
+          <span className="text-3xl">🧠</span>
+          <div className="flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-extrabold">{t("home.smart")}</h2>
+              <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold ring-1 ring-white/25">
+                {t("home.langWords", { n: num(smart.count) })}
+              </span>
+            </div>
+            <p className="mt-1 text-xs leading-5 text-emerald-50">{t("home.smartBody")}</p>
+            <Link
+              href={`/review?deck=smart:${cl}`}
+              className="mt-3 inline-block rounded-full bg-white px-4 py-2 text-xs font-extrabold text-emerald-600 shadow transition active:scale-95"
+            >
+              {t("home.smartCta")}
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* stats row */}
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="flex flex-col items-center gap-2 rounded-2xl bg-white p-4 shadow-sm">
           <ProgressRing
-            value={stats ? (stats.known / builtInCards.length) * 100 : 0}
+            value={stats && smart.count ? (stats.known / smart.count) * 100 : 0}
             size={86}
             stroke={8}
             sublabel={t("home.knownSub")}
           />
           <span className="text-xs text-slate-500">
-            {stats ? t("home.wordsOf", { k: num(stats.known), t: num(builtInCards.length) }) : "…"}
+            {stats ? t("home.wordsOf", { k: num(stats.known), t: num(smart.count) }) : "…"}
           </span>
         </div>
         <StatCard emoji="👀" label={t("home.seen")} value={stats ? num(stats.seen) : "…"} />
@@ -154,45 +214,35 @@ export default function HomePage() {
         </Link>
       )}
 
-      {/* decks — grouped by content language */}
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-extrabold text-slate-800">{t("home.lessons")}</h2>
-          <span className="text-xs text-slate-400">{t("home.deckCount", { n: num(decks.length) })}</span>
-        </div>
-        {LANG_SECTIONS.map((sec) => {
-          const list = decks.filter((d) => d.kind === "day" && (d.lang ?? "ko") === sec.lang);
-          if (!list.length) return null;
-          return (
-            <div key={sec.lang} className="flex flex-col gap-2">
-              <h3 className="mt-1 text-sm font-extrabold text-indigo-500">{t(sec.key)}</h3>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {list.map((d) => (
-                  <DayCard
-                    key={d.id}
-                    deck={d}
-                    known={stats?.perDeck[d.id]?.known ?? 0}
-                  />
-                ))}
-              </div>
-            </div>
-          );
-        })}
-        {customs.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <h3 className="mt-1 text-sm font-extrabold text-violet-500">{t("home.customSection")}</h3>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {customs.map((d) => (
-                <DayCard
-                  key={d.id}
-                  deck={d}
-                  known={stats?.perDeck[d.id]?.known ?? 0}
-                />
-              ))}
-            </div>
+      {/* lessons — the optional day-by-day mode */}
+      {dayDecks.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <div>
+            <h2 className="text-lg font-extrabold text-slate-800">{t("home.lessons")}</h2>
+            <p className="mt-0.5 text-xs text-slate-400">{t("home.lessonsSub")}</p>
           </div>
-        )}
-      </section>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {dayDecks.map((d) => (
+              <DayCard key={d.id} deck={d} known={stats?.perDeck[d.id]?.known ?? 0} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {customs.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="mt-1 text-sm font-extrabold text-violet-500">{t("home.customSection")}</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {customs.map((d) => (
+              <DayCard
+                key={d.id}
+                deck={d}
+                known={stats?.perDeck[d.id]?.known ?? 0}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="rounded-2xl bg-white p-4 text-sm shadow-sm">
         <div className="flex items-start gap-3">

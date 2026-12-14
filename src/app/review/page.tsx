@@ -1,35 +1,40 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Flashcard from "@/components/Flashcard";
 import { useI18n } from "@/components/I18nProvider";
-import { allDecks, cardsForDeck, deckLangOf } from "@/lib/data";
+import { allDecks, cardsForDeck, deckLangOf, smartDeck, smartOrder, shuffled } from "@/lib/data";
 import { deckDisplayName } from "@/lib/i18n";
-import { getProgress, getSettings, markCard, saveSettings } from "@/lib/storage";
+import { getContentLang, getProgress, getSettings, markCard, saveSettings } from "@/lib/storage";
 import { speak, hasVoice } from "@/lib/tts";
 import type { Card, Deck } from "@/lib/types";
 
 function ReviewInner() {
   const params = useSearchParams();
   const { t, num } = useI18n();
-  const initial = params.get("deck") ?? "day:1";
+  const initial = params.get("deck");
 
-  const [deckId, setDeckId] = useState(initial);
+  const [deckId, setDeckId] = useState(initial ?? "");
   const [idx, setIdx] = useState(0);
   const [settings, setSettings] = useState({ autoSpeak: false, rate: 1, showRoman: true });
   const [progress, setProgress] = useState<Record<string, { k: 0 | 1 }>>({});
   const [audioOk, setAudioOk] = useState(true);
   const [shuffle, setShuffle] = useState(false);
-  const [order, setOrder] = useState<number[]>([]);
+  const [ordered, setOrdered] = useState<Card[]>([]);
 
-  const decks = useMemo(() => allDecks(), []);
-  const cards = useMemo<Card[]>(() => cardsForDeck(deckId), [deckId]);
+  const cl = deckLangOf(deckId);
+  const decks = useMemo(
+    () => (deckId ? [smartDeck(cl), ...allDecks().filter((d) => (d.lang ?? "ko") === cl)] : []),
+    [deckId, cl]
+  );
+  const cards = useMemo<Card[]>(() => (deckId ? cardsForDeck(deckId) : []), [deckId]);
 
   useEffect(() => {
-    const s = getSettings();
-    setSettings(s);
+    setSettings(getSettings());
     setProgress(getProgress());
+    if (!initial) setDeckId(`smart:${getContentLang()}`);
   }, []);
 
   // audio availability depends on the deck's content language
@@ -38,11 +43,17 @@ function ReviewInner() {
   }, [deckId]);
 
   useEffect(() => {
-    setOrder(cards.map((_, i) => i));
+    if (!cards.length) {
+      setOrdered([]);
+      setIdx(0);
+      return;
+    }
+    // smart decks get the known/unknown-weighted random order; plain decks keep curriculum order
+    const base = deckId.startsWith("smart:") ? smartOrder(cards, getProgress()) : cards;
+    setOrdered(shuffle ? shuffled(base) : base);
     setIdx(0);
-  }, [cards, shuffle]);
+  }, [cards, shuffle, deckId]);
 
-  const ordered: Card[] = order.map((i) => cards[i]).filter(Boolean);
   const card = ordered[Math.min(idx, Math.max(ordered.length - 1, 0))];
   const knownCount = ordered.filter((c) => progress[c.key]?.k).length;
 
@@ -58,11 +69,24 @@ function ReviewInner() {
     if (idx < ordered.length - 1) setIdx(idx + 1);
   }
 
+  if (!deckId) {
+    return <div className="py-24 text-center text-sm text-slate-400">{t("review.loading")}</div>;
+  }
+
   if (!card) {
+    const isSmart = deckId.startsWith("smart:");
     return (
       <div className="flex flex-col items-center gap-3 py-24 text-center text-slate-500">
-        <span className="text-5xl">🗂️</span>
-        <p>{t("review.empty")}</p>
+        <span className="text-5xl">{isSmart ? "🌱" : "🗂️"}</span>
+        <p>{isSmart ? t("review.emptyLang") : t("review.empty")}</p>
+        {isSmart && (
+          <Link
+            href="/ai"
+            className="mt-1 rounded-full bg-gradient-to-l from-indigo-600 to-violet-600 px-4 py-2 text-xs font-extrabold text-white shadow transition active:scale-95"
+          >
+            {t("home.customCta")}
+          </Link>
+        )}
       </div>
     );
   }

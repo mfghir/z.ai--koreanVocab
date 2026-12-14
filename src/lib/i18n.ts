@@ -41,6 +41,7 @@ const fa = {
   "review.speed": "سرعت",
   "review.play": "پخش تلفظ",
   "review.loading": "در حال بارگذاری…",
+  "review.emptyLang": "هنوز کلمه‌ای برای این زبان نداری — با هوش مصنوعی اضافه کن.",
 
   "home.tagline": "Word Loop — فلش‌کارت کره‌ای، چینی و انگلیسی با تصویر، تلفظ و آزمون",
   "home.hello": "سلام",
@@ -55,6 +56,12 @@ const fa = {
   "home.quizzes": "آزمون‌ها",
   "home.lastQuiz": "آخرین آزمون:",
   "home.lessons": "درس‌ها",
+  "home.lessonsSub": "حالت اختیاری: کلمه‌به‌کلمه طبق درس‌ها",
+  "home.pickLang": "زبان مورد نظرت را انتخاب کن",
+  "home.smart": "مرور هوشمند",
+  "home.smartBody": "همهٔ کلمات این زبان، رندوم و بر اساس بلد بودنت — کلمه‌هایی که بلد نیستی زودتر یادآوری می‌شوند.",
+  "home.smartCta": "شروع مرور هوشمند ←",
+  "home.langWords": "{n} کلمه",
   "home.deckCount": "{n} مجموعه",
   "home.langKo": "کره‌ای 🇰🇷",
   "home.langZh": "چینی 🇨🇳",
@@ -74,6 +81,7 @@ const fa = {
   "quiz.deck": "مجموعه",
   "quiz.all": "همه",
   "quiz.allDecks": "همه‌ی درس‌ها",
+  "quiz.allLang": "همهٔ کلمات",
   "quiz.count": "تعداد سوال",
   "quiz.start": "شروع آزمون ({n} سوال)",
   "quiz.noVoiceWarn": "⚠️ صدای این زبان در این مرورگر در دسترس نیست؛ سوال‌های شنیداری حذف می‌شوند.",
@@ -123,6 +131,7 @@ const fa = {
   "ai.illustrateAll": "🎨 تصویر برای همه",
   "ai.illustrateOne": "ساخت تصویر هوشمند",
   "ai.deckNamePh": "نام دسته",
+  "ai.langLabel": "زبان این دسته",
   "ai.meaningPh": "معنی فارسی",
   "ai.englishPh": "English",
   "ai.saveDeck": "ذخیره دسته ({n} کارت) ✓",
@@ -167,6 +176,7 @@ const en: Record<TKey, string> = {
   "review.speed": "Speed",
   "review.play": "Play pronunciation",
   "review.loading": "Loading…",
+  "review.emptyLang": "No words for this language yet — add some with the AI.",
 
   "home.tagline": "Word Loop — Korean, Chinese & English flashcards with pictures, audio and quizzes",
   "home.hello": "Hello",
@@ -181,6 +191,12 @@ const en: Record<TKey, string> = {
   "home.quizzes": "Quizzes",
   "home.lastQuiz": "Last quiz:",
   "home.lessons": "Lessons",
+  "home.lessonsSub": "Optional: word by word, lesson by lesson",
+  "home.pickLang": "Pick your language",
+  "home.smart": "Smart review",
+  "home.smartBody": "All the words of this language in random order — the ones you don't know come back first.",
+  "home.smartCta": "Start smart review →",
+  "home.langWords": "{n} words",
   "home.deckCount": "{n} decks",
   "home.langKo": "Korean 🇰🇷",
   "home.langZh": "Chinese 🇨🇳",
@@ -200,6 +216,7 @@ const en: Record<TKey, string> = {
   "quiz.deck": "Deck",
   "quiz.all": "All",
   "quiz.allDecks": "All lessons",
+  "quiz.allLang": "All words",
   "quiz.count": "Questions",
   "quiz.start": "Start quiz ({n} questions)",
   "quiz.noVoiceWarn": "⚠️ Audio for this language is unavailable in this browser; listening questions are skipped.",
@@ -249,6 +266,7 @@ const en: Record<TKey, string> = {
   "ai.illustrateAll": "🎨 Images for all",
   "ai.illustrateOne": "Generate smart image",
   "ai.deckNamePh": "Deck name",
+  "ai.langLabel": "Deck language",
   "ai.meaningPh": "Persian meaning",
   "ai.englishPh": "English",
   "ai.saveDeck": "Save deck ({n} cards) ✓",
@@ -291,6 +309,7 @@ const zh: Record<TKey, string> = {
   "review.speed": "语速",
   "review.play": "播放发音",
   "review.loading": "加载中…",
+  "review.emptyLang": "该语言还没有单词——用 AI 添加吧。",
 
   "home.tagline": "Word Loop — 韩语、中文、英语单词卡，配图片、发音和测验",
   "home.hello": "你好",
@@ -305,6 +324,12 @@ const zh: Record<TKey, string> = {
   "home.quizzes": "测验数",
   "home.lastQuiz": "最近测验:",
   "home.lessons": "课程",
+  "home.lessonsSub": "可选：按课程逐课学习",
+  "home.pickLang": "选择要学的语言",
+  "home.smart": "智能复习",
+  "home.smartBody": "随机复习该语言的全部单词——不会的词会先出现。",
+  "home.smartCta": "开始智能复习 →",
+  "home.langWords": "{n} 词",
   "home.deckCount": "{n} 套",
   "home.langKo": "韩语 🇰🇷",
   "home.langZh": "中文 🇨🇳",
@@ -324,6 +349,7 @@ const zh: Record<TKey, string> = {
   "quiz.deck": "卡组",
   "quiz.all": "全部",
   "quiz.allDecks": "全部课程",
+  "quiz.allLang": "全部单词",
   "quiz.count": "题目数量",
   "quiz.start": "开始测验（{n} 题）",
   "quiz.noVoiceWarn": "⚠️ 此浏览器不支持该语言的语音；将跳过听力题。",
@@ -373,6 +399,7 @@ const zh: Record<TKey, string> = {
   "ai.illustrateAll": "🎨 为全部生成图片",
   "ai.illustrateOne": "生成智能配图",
   "ai.deckNamePh": "卡组名称",
+  "ai.langLabel": "卡组语言",
   "ai.meaningPh": "波斯语含义",
   "ai.englishPh": "English",
   "ai.saveDeck": "保存卡组（{n} 张）✓",
@@ -415,6 +442,7 @@ const ko: Record<TKey, string> = {
   "review.speed": "속도",
   "review.play": "발음 재생",
   "review.loading": "불러오는 중…",
+  "review.emptyLang": "이 언어에는 아직 단어가 없습니다 — AI로 추가해 보세요.",
 
   "home.tagline": "Word Loop — 그림, 발음, 퀴즈가 있는 한국어·중국어·영어 플래시카드",
   "home.hello": "안녕",
@@ -429,6 +457,12 @@ const ko: Record<TKey, string> = {
   "home.quizzes": "퀴즈 수",
   "home.lastQuiz": "마지막 퀴즈:",
   "home.lessons": "레슨",
+  "home.lessonsSub": "선택 사항: 레슨별로 하나씩 학습",
+  "home.pickLang": "공부할 언어 선택",
+  "home.smart": "스마트 복습",
+  "home.smartBody": "이 언어의 모든 단어를 무작위로 — 모르는 단어가 먼저 나옵니다.",
+  "home.smartCta": "스마트 복습 시작 →",
+  "home.langWords": "{n} 단어",
   "home.deckCount": "{n}개 덱",
   "home.langKo": "한국어 🇰🇷",
   "home.langZh": "중국어 🇨🇳",
@@ -448,6 +482,7 @@ const ko: Record<TKey, string> = {
   "quiz.deck": "덱",
   "quiz.all": "전체",
   "quiz.allDecks": "전체 레슨",
+  "quiz.allLang": "모든 단어",
   "quiz.count": "문제 수",
   "quiz.start": "퀴즈 시작 ({n}문제)",
   "quiz.noVoiceWarn": "⚠️ 이 브라우저에서 이 언어 음성을 사용할 수 없어 듣기 문제는 제외됩니다.",
@@ -497,6 +532,7 @@ const ko: Record<TKey, string> = {
   "ai.illustrateAll": "🎨 전체 그림 생성",
   "ai.illustrateOne": "스마트 그림 생성",
   "ai.deckNamePh": "덱 이름",
+  "ai.langLabel": "덱 언어",
   "ai.meaningPh": "페르시아어 뜻",
   "ai.englishPh": "English",
   "ai.saveDeck": "덱 저장 ({n}장) ✓",
@@ -561,15 +597,29 @@ export function meaningOf(
   return { primary: c.english ?? c.persian, secondary: c.english ? c.persian : undefined };
 }
 
+/** Flag emoji for a content language. */
+export function langFlag(lang: PackLang): string {
+  return lang === "zh" ? " 🇨🇳" : lang === "en" ? " 🇬🇧" : " 🇰🇷";
+}
+
+/** The three built-in content packs, in menu order. */
+export const CONTENT_LANGS: { code: PackLang; labelKey: "home.langKo" | "home.langZh" | "home.langEn" }[] = [
+  { code: "ko", labelKey: "home.langKo" },
+  { code: "zh", labelKey: "home.langZh" },
+  { code: "en", labelKey: "home.langEn" },
+];
+
 /** Localized display name for a deck (day decks get a translated prefix + language flag). */
 export function deckDisplayName(
-  d: { kind: "day" | "custom"; name: string; day?: string; lang?: PackLang },
+  d: { kind: "day" | "custom" | "smart"; name: string; day?: string; lang?: PackLang },
   t: TFn,
   num: (v: string | number) => string
 ): string {
+  if (d.kind === "smart") {
+    return t("home.smart") + langFlag(d.lang ?? "ko");
+  }
   if (d.kind === "day" && d.day != null) {
-    const flag = d.lang === "zh" ? " 🇨🇳" : d.lang === "en" ? " 🇬🇧" : " 🇰🇷";
-    return t("deck.day", { n: num(d.day) }) + flag;
+    return t("deck.day", { n: num(d.day) }) + langFlag(d.lang ?? "ko");
   }
   return d.name;
 }

@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/I18nProvider";
-import { deleteDeck, getDecks, saveDeck } from "@/lib/storage";
+import { CONTENT_LANGS } from "@/lib/i18n";
+import { deleteDeck, getDecks, getContentLang, saveDeck } from "@/lib/storage";
 import { fileToResizedDataUrl, shrinkDataUrl } from "@/lib/media";
-import type { CustomDeck } from "@/lib/types";
+import type { CustomDeck, PackLang } from "@/lib/types";
 
 interface DraftCard {
   korean: string;
@@ -37,11 +38,13 @@ export default function AiPage() {
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<DraftCard[] | null>(null);
   const [deckName, setDeckName] = useState("");
+  const [deckLang, setDeckLang] = useState<PackLang>("ko");
   const [decks, setDecks] = useState<CustomDeck[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setDecks(getDecks());
+    setDeckLang(getContentLang());
   }, []);
 
   async function pickImage(f: File) {
@@ -145,6 +148,7 @@ export default function AiPage() {
       id,
       name: deckName.trim() || t("ai.newDeck"),
       createdAt: Date.now(),
+      lang: deckLang,
       cards: drafts.map(({ illustrating, ...c }) => c),
     });
     setDecks(getDecks());
@@ -262,6 +266,22 @@ export default function AiPage() {
             className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
             placeholder={t("ai.deckNamePh")}
           />
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold text-slate-400">{t("ai.langLabel")}:</span>
+            {CONTENT_LANGS.map(({ code, labelKey }) => (
+              <button
+                key={code}
+                onClick={() => setDeckLang(code)}
+                className={`rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
+                  deckLang === code
+                    ? "bg-indigo-600 text-white shadow shadow-indigo-200"
+                    : "bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:ring-indigo-300"
+                }`}
+              >
+                {t(labelKey)}
+              </button>
+            ))}
+          </div>
           <div className="flex max-h-[420px] flex-col gap-2 overflow-y-auto">
             {drafts.map((c, i) => (
               <div key={i} className="rounded-2xl bg-slate-50 p-3">

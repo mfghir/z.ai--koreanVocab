@@ -40,8 +40,9 @@ export interface Card {
 export interface Deck {
   id: string;
   name: string;
-  kind: "day" | "custom";
-  /** Content language (day decks only; custom decks follow the AI source) */
+  /** "smart" = whole-language random review weighted by known/unknown */
+  kind: "day" | "custom" | "smart";
+  /** Content language (day & smart decks; custom decks carry their own lang) */
   lang?: PackLang;
   day?: string;
   topicKo?: string;
@@ -73,6 +74,8 @@ export interface CustomDeck {
   id: string;
   name: string;
   createdAt: number;
+  /** Content language of the words in this deck (legacy decks: "ko") */
+  lang?: PackLang;
   cards: {
     korean: string;
     roman?: string;

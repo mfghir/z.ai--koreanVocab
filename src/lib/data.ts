@@ -5,7 +5,7 @@ import rawZh from "@/data/vocab_zh.json";
 import rawEn from "@/data/vocab_en.json";
 import { cardImage } from "@/data/images";
 import { getDecks } from "./storage";
-import type { Card, Deck, PackLang, VocabEntry } from "./types";
+import type { Card, CardProgress, Deck, PackLang, VocabEntry } from "./types";
 
 interface PackDef {
   lang: PackLang;
@@ -84,8 +84,14 @@ export function customDecks(): Deck[] {
     id: `custom:${d.id}`,
     name: d.name,
     kind: "custom" as const,
+    lang: d.lang,
     count: d.cards.length,
   }));
+}
+
+/** Custom (AI) decks of one content language (legacy decks without lang count as "ko"). */
+export function customDecksFor(lang: PackLang): Deck[] {
+  return customDecks().filter((d) => (d.lang ?? "ko") === lang);
 }
 
 export function allDecks(): Deck[] {
@@ -93,17 +99,28 @@ export function allDecks(): Deck[] {
 }
 
 export function deckById(id: string): Deck | undefined {
+  if (id.startsWith("smart:")) return smartDeck((id.slice(6) || "ko") as PackLang);
   return allDecks().find((d) => d.id === id);
 }
 
-/** TTS/content language of a deck id ("ko" for the Korean pack and custom/AI decks). */
+/** TTS/content language of a deck id ("ko" for the Korean pack and legacy custom/AI decks). */
 export function deckLangOf(deckId: string): PackLang {
   if (deckId.startsWith("zh:")) return "zh";
   if (deckId.startsWith("en:")) return "en";
+  if (deckId.startsWith("smart:")) return (id_or_ko(deckId.slice(6)));
+  if (deckId.startsWith("custom:")) {
+    const d = getDecks().find((x) => x.id === deckId.slice(7));
+    return d?.lang ?? "ko";
+  }
   return "ko";
 }
 
+function id_or_ko(s: string): PackLang {
+  return s === "zh" || s === "en" ? s : "ko";
+}
+
 export function cardsForDeck(deckId: string): Card[] {
+  if (deckId.startsWith("smart:")) return smartPool(id_or_ko(deckId.slice(6)));
   for (const p of PACKS) {
     const prefix = `${p.deckPrefix}:`;
     if (deckId.startsWith(prefix)) {
@@ -117,6 +134,7 @@ export function cardsForDeck(deckId: string): Card[] {
     if (!deck) return [];
     return deck.cards.map((c, i) => ({
       key: `u${deck.id}:${i}`,
+      lang: deck.lang,
       korean: c.korean,
       roman: c.roman,
       english: c.english,
@@ -135,4 +153,51 @@ export function cardsForDeck(deckId: string): Card[] {
 /** Persian digits helper */
 export function toFaDigits(s: string | number): string {
   return String(s).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+}
+
+/* ---------------- smart review (whole-language random, weighted by known/unknown) ---------------- */
+
+/** Built-in cards of one content language. */
+export function cardsForLang(lang: PackLang): Card[] {
+  return builtInCards.filter((c) => (c.lang ?? "ko") === lang);
+}
+
+/** All reviewable cards of one language: its built-in pack + the user's custom decks of that language. */
+export function smartPool(lang: PackLang): Card[] {
+  return [...cardsForLang(lang), ...customDecksFor(lang).flatMap((d) => cardsForDeck(d.id))];
+}
+
+export function smartDeck(lang: PackLang): Deck {
+  return { id: `smart:${lang}`, name: "smart", kind: "smart", lang, count: smartPool(lang).length };
+}
+
+function shuffleInPlace<T>(arr: T[]): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/** Random order for any list (Fisher–Yates, non-mutating). */
+export function shuffled<T>(arr: T[]): T[] {
+  return shuffleInPlace([...arr]);
+}
+
+/** Smart session order: unseen words first (random), then neglected unknowns, then known words
+ *  ordered by the longest time since last touch — so unlearned words resurface sooner. */
+export function smartOrder(cards: Card[], progress: Record<string, CardProgress>): Card[] {
+  const unseen: Card[] = [];
+  const again: Card[] = [];
+  const known: Card[] = [];
+  for (const c of cards) {
+    const p = progress[c.key];
+    if (!p || p.s === 0) unseen.push(c);
+    else if (p.k) known.push(c);
+    else again.push(c);
+  }
+  shuffleInPlace(unseen);
+  again.sort((a, b) => (progress[a.key]?.t ?? 0) - (progress[b.key]?.t ?? 0));
+  known.sort((a, b) => (progress[a.key]?.t ?? 0) - (progress[b.key]?.t ?? 0));
+  return [...unseen, ...again, ...known];
 }

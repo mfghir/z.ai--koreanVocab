@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_SETTINGS, type Card, type CustomDeck, type QuizRecord, type CardProgress, type Settings } from "./types";
+import { DEFAULT_SETTINGS, type Card, type CustomDeck, type PackLang, type QuizRecord, type CardProgress, type Settings } from "./types";
 import { scheduleCloudPush } from "./sync";
 
 const K = {
@@ -9,6 +9,7 @@ const K = {
   decks: "kv:decks:v1",
   activity: "kv:activity:v1",
   settings: "kv:settings:v1",
+  contentLang: "kv:contentlang:v1",
 };
 
 function loadJSON<T>(key: string, fallback: T): T {
@@ -133,4 +134,25 @@ export function getSettings(): Settings {
 
 export function saveSettings(s: Settings) {
   saveJSON(K.settings, s);
+}
+
+/* ---------------- content language (ko / zh / en) ---------------- */
+
+export function getContentLang(): PackLang {
+  if (typeof window === "undefined") return "ko";
+  try {
+    const raw = window.localStorage.getItem(K.contentLang);
+    return raw === "zh" || raw === "en" ? raw : "ko";
+  } catch {
+    return "ko";
+  }
+}
+
+export function saveContentLang(lang: PackLang) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(K.contentLang, lang);
+  } catch {
+    /* ignore */
+  }
 }

@@ -3,12 +3,12 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/I18nProvider";
-import { allDecks, cardsForDeck, deckLangOf } from "@/lib/data";
-import { deckDisplayName, meaningOf } from "@/lib/i18n";
-import { addQuizRecord, markCard } from "@/lib/storage";
+import { allDecks, cardsForDeck, deckLangOf, smartPool } from "@/lib/data";
+import { deckDisplayName, langFlag, meaningOf } from "@/lib/i18n";
+import { addQuizRecord, getContentLang, markCard } from "@/lib/storage";
 import { buildQuiz, type Question, type QuizType } from "@/lib/quiz";
 import { hasVoice, speak } from "@/lib/tts";
-import type { Card } from "@/lib/types";
+import type { Card, PackLang } from "@/lib/types";
 
 const TYPE_KEY: Record<QuizType, "quiz.ko2fa" | "quiz.fa2ko" | "quiz.audio2ko"> = {
   ko2fa: "quiz.ko2fa",
@@ -30,21 +30,23 @@ function QuizInner() {
   const [audioOk, setAudioOk] = useState(true);
   const [wrongList, setWrongList] = useState<Card[]>([]);
   const [deckName, setDeckName] = useState("");
+  const [cl, setCl] = useState<PackLang>("ko");
 
-  const decks = useMemo(() => allDecks(), []);
+  const decks = useMemo(() => allDecks().filter((d) => (d.lang ?? "ko") === cl), [cl]);
+
+  useEffect(() => {
+    // when arriving with a specific deck (?deck=zh:3 / custom:xyz), scope the list to that language
+    setCl(initialDeck === "all" ? getContentLang() : deckLangOf(initialDeck));
+  }, []);
 
   useEffect(() => {
     // listening questions need a voice for the deck's content language
-    setAudioOk(
-      deckId === "all"
-        ? hasVoice("ko") || hasVoice("zh") || hasVoice("en")
-        : hasVoice(deckLangOf(deckId))
-    );
-  }, [deckId]);
+    setAudioOk(deckId === "all" ? hasVoice(cl) : hasVoice(deckLangOf(deckId)));
+  }, [deckId, cl]);
 
   function poolFor(id: string): Card[] {
     if (id === "all") {
-      return decks.flatMap((d) => cardsForDeck(d.id));
+      return smartPool(cl);
     }
     return cardsForDeck(id);
   }
@@ -54,7 +56,7 @@ function QuizInner() {
     const qs = buildQuiz(pool, count, audioOk);
     if (!qs.length) return;
     const d = decks.find((x) => x.id === deckId);
-    setDeckName(deckId === "all" ? t("quiz.allDecks") : (d ? deckDisplayName(d, t, num) : deckId));
+    setDeckName(deckId === "all" ? t("quiz.allLang") + langFlag(cl) : (d ? deckDisplayName(d, t, num) : deckId));
     setQuestions(qs);
     setQi(0);
     setScore(0);
@@ -100,7 +102,7 @@ function QuizInner() {
         <section className="rounded-2xl bg-white p-4 shadow-sm">
           <p className="mb-2 text-sm font-bold text-slate-700">{t("quiz.deck")}</p>
           <div className="no-scrollbar -mx-1 flex max-h-40 flex-wrap gap-2 overflow-y-auto px-1">
-            <Chip active={deckId === "all"} onClick={() => setDeckId("all")} label={t("quiz.all")} badge={poolFor("all").length} />
+            <Chip active={deckId === "all"} onClick={() => setDeckId("all")} label={t("quiz.allLang") + langFlag(cl)} badge={poolFor("all").length} />
             {decks.map((d) => (
               <Chip key={d.id} active={deckId === d.id} onClick={() => setDeckId(d.id)} label={deckDisplayName(d, t, num)} badge={d.count} />
             ))}
