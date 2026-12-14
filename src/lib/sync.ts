@@ -4,16 +4,19 @@
  * Cross-device sync of all flashcard data (progress, quiz history, custom
  * decks, activity, settings) through one shared Supabase row.
  *
- * Strategy: last write wins.
- * - Every localStorage write schedules a debounced push (see scheduleCloudPush).
+ * Strategy: MERGE, never overwrite.
+ * - Every localStorage write schedules a debounced push.
  * - On boot, and whenever the tab becomes visible again, the remote row is
- *   fetched and adopted if it is newer than this device's last push.
- * - If the cloud is empty, the current device seeds it with its local data.
- * - Devices whose local data predates cloud sync (no sync mirror) seed the
- *   cloud too, so nothing is ever overwritten by an empty remote row.
+ *   fetched and merged with the local one (per-card newest wins, quizzes and
+ *   decks are unioned, activity days take the max), then the merged snapshot
+ *   is pushed back so both sides converge.
+ * - `updated_at` is sent by the client on every push, because a Postgres
+ *   DEFAULT-now() column is NOT refreshed on UPDATE — without this, other
+ *   devices would never detect new remote changes.
  */
 
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, PROGRESS_TABLE, USER_KEY } from "./supabase";
+import type { CardProgress, CustomDeck, QuizRecord, Settings } from "./types";
 
 const TOLERANCE_MS = 2000;
 
@@ -32,11 +35,11 @@ interface SyncMirror {
 }
 
 interface CloudData {
-  progress?: unknown;
-  quiz?: unknown;
-  decks?: unknown;
-  activity?: unknown;
-  settings?: unknown;
+  progress?: Record<string, CardProgress>;
+  quiz?: QuizRecord[];
+  decks?: CustomDeck[];
+  activity?: Record<string, number>;
+  settings?: Settings | null;
 }
 
 interface CloudRow {
@@ -87,37 +90,116 @@ async function fetchRemote(): Promise<CloudRow | null> {
 
 function readSnapshot(): CloudData {
   return {
-    progress: load<unknown>(K.progress, {}),
-    quiz: load<unknown>(K.quiz, []),
-    decks: load<unknown>(K.decks, []),
-    activity: load<unknown>(K.activity, {}),
-    settings: load<unknown>(K.settings, null),
+    progress: load<Record<string, CardProgress>>(K.progress, {}),
+    quiz: load<QuizRecord[]>(K.quiz, []),
+    decks: load<CustomDeck[]>(K.decks, []),
+    activity: load<Record<string, number>>(K.activity, {}),
+    settings: load<Settings | null>(K.settings, null),
   };
 }
 
-function isEmptySnapshot(d: CloudData): boolean {
-  const p = d.progress as Record<string, unknown> | null | undefined;
-  const q = d.quiz as unknown[] | null | undefined;
-  const decks = d.decks as unknown[] | null | undefined;
-  const a = d.activity as Record<string, unknown> | null | undefined;
-  const emptyP = !p || Object.keys(p).length === 0;
-  const emptyQ = !q || q.length === 0;
-  const emptyD = !decks || decks.length === 0;
-  const emptyA = !a || Object.keys(a).length === 0;
-  return emptyP && emptyQ && emptyD && emptyA;
+function jsonEq(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
-function adoptSnapshot(d: CloudData, updatedAt: string) {
-  if (d.progress != null) store(K.progress, d.progress);
-  if (d.quiz != null) store(K.quiz, d.quiz);
-  if (d.decks != null) store(K.decks, d.decks);
-  if (d.activity != null) store(K.activity, d.activity);
+/* ---------------- merge helpers (per-field union — nothing is lost) ---------------- */
+
+function mergeProgress(
+  a: Record<string, CardProgress>,
+  b: Record<string, CardProgress>
+): Record<string, CardProgress> {
+  const out: Record<string, CardProgress> = { ...a };
+  for (const [key, rec] of Object.entries(b)) {
+    const cur = out[key];
+    if (!cur || rec.t > cur.t) out[key] = rec;
+  }
+  return out;
+}
+
+function mergeQuiz(a: QuizRecord[], b: QuizRecord[]): QuizRecord[] {
+  const seen = new Set<string>();
+  const out: QuizRecord[] = [];
+  for (const r of [...a, ...b]) {
+    const id = `${r.ts}|${r.deckName}|${r.score}|${r.total}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(r);
+  }
+  out.sort((x, y) => y.ts - x.ts);
+  return out.slice(0, 100);
+}
+
+function mergeDecks(a: CustomDeck[], b: CustomDeck[]): CustomDeck[] {
+  const out = [...a];
+  for (const d of b) {
+    const i = out.findIndex((x) => x.id === d.id);
+    if (i < 0) out.push(d);
+    else if (d.createdAt > out[i].createdAt) out[i] = d;
+  }
+  return out;
+}
+
+function mergeActivity(
+  a: Record<string, number>,
+  b: Record<string, number>
+): Record<string, number> {
+  const out: Record<string, number> = { ...a };
+  for (const [day, n] of Object.entries(b)) {
+    out[day] = Math.max(out[day] ?? 0, n);
+  }
+  return out;
+}
+
+interface MergeResult {
+  merged: CloudData;
+  localChanged: boolean;
+  remoteChanged: boolean;
+}
+
+function mergeSnapshots(local: CloudData, remote: CloudData, remoteNewer: boolean): MergeResult {
+  const merged: CloudData = {
+    progress: mergeProgress(local.progress ?? {}, remote.progress ?? {}),
+    quiz: mergeQuiz(local.quiz ?? [], remote.quiz ?? []),
+    decks: mergeDecks(local.decks ?? [], remote.decks ?? []),
+    activity: mergeActivity(local.activity ?? {}, remote.activity ?? {}),
+    settings: remoteNewer
+      ? remote.settings ?? local.settings ?? null
+      : local.settings ?? remote.settings ?? null,
+  };
+  return {
+    merged,
+    localChanged:
+      !jsonEq(merged.progress, local.progress) ||
+      !jsonEq(merged.quiz, local.quiz) ||
+      !jsonEq(merged.decks, local.decks) ||
+      !jsonEq(merged.activity, local.activity) ||
+      !jsonEq(merged.settings, local.settings),
+    remoteChanged:
+      !jsonEq(merged.progress, remote.progress) ||
+      !jsonEq(merged.quiz, remote.quiz) ||
+      !jsonEq(merged.decks, remote.decks) ||
+      !jsonEq(merged.activity, remote.activity) ||
+      !jsonEq(merged.settings, remote.settings),
+  };
+}
+
+function writeSnapshot(d: CloudData, mirrorAt: string) {
+  if (d.progress) store(K.progress, d.progress);
+  if (d.quiz) store(K.quiz, d.quiz);
+  if (d.decks) store(K.decks, d.decks);
+  if (d.activity) store(K.activity, d.activity);
   if (d.settings != null) store(K.settings, d.settings);
-  store(K.sync, { pushedAt: updatedAt } satisfies SyncMirror);
+  store(K.sync, { pushedAt: mirrorAt } satisfies SyncMirror);
 }
 
 async function pushSnapshot(): Promise<void> {
-  const payload = { user_key: USER_KEY, data: readSnapshot() };
+  // `updated_at` must be sent explicitly: a DEFAULT-now() column is NOT
+  // refreshed on UPDATE, and other devices rely on it to detect changes.
+  const payload = {
+    user_key: USER_KEY,
+    updated_at: new Date().toISOString(),
+    data: readSnapshot(),
+  };
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${PROGRESS_TABLE}`, {
     method: "POST",
     headers: { ...apiHeaders(), Prefer: "resolution=merge-duplicates,return=representation" },
@@ -147,40 +229,39 @@ export function scheduleCloudPush(delayMs = 1500) {
 
 let booted = false;
 
-/** Pull remote state, adopt it if newer; otherwise seed the cloud from local. */
+/** Merge the remote row into local state (and push back); reload if local changed. */
 export async function initCloudSync(): Promise<void> {
   if (booted || typeof window === "undefined") return;
   booted = true;
 
-  const refreshIfRemoteNewer = async () => {
-    const remote = await fetchRemote();
-    if (!remote?.data) return;
-    const mirror = load<SyncMirror | null>(K.sync, null);
-    if (mirror && new Date(remote.updated_at).getTime() - new Date(mirror.pushedAt).getTime() <= TOLERANCE_MS) {
-      return;
-    }
-    adoptSnapshot(remote.data, remote.updated_at);
-    window.location.reload();
-  };
-
-  try {
+  const syncOnce = async (): Promise<void> => {
     const remote = await fetchRemote();
     if (!remote || !remote.data) {
       // First ever sync: this device seeds the cloud (harmless if empty).
       await pushSnapshot();
-    } else if (isEmptySnapshot(readSnapshot())) {
-      // Fresh device (or just after a reset): take everything from the cloud.
-      adoptSnapshot(remote.data, remote.updated_at);
-      window.location.reload();
-    } else {
-      const mirror = load<SyncMirror | null>(K.sync, null);
-      if (!mirror) {
-        // Local data predates cloud sync → local wins, seed the cloud.
-        await pushSnapshot();
-      } else {
-        await refreshIfRemoteNewer();
-      }
+      return;
     }
+    const mirror = load<SyncMirror | null>(K.sync, null);
+    const remoteNewer =
+      !!mirror &&
+      new Date(remote.updated_at).getTime() - new Date(mirror.pushedAt).getTime() > TOLERANCE_MS;
+    const { merged, localChanged, remoteChanged } = mergeSnapshots(
+      readSnapshot(),
+      remote.data,
+      remoteNewer
+    );
+    if (localChanged) {
+      writeSnapshot(merged, remote.updated_at);
+      window.location.reload(); // re-render all views with the merged data
+      return;
+    }
+    if (remoteChanged) {
+      await pushSnapshot(); // converge the cloud (also refreshes the mirror)
+    }
+  };
+
+  try {
+    await syncOnce();
   } catch {
     /* offline or table unavailable — localStorage keeps working */
   }
@@ -188,7 +269,7 @@ export async function initCloudSync(): Promise<void> {
   // Re-check when the tab becomes visible again (phone <-> laptop switching).
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
-      void refreshIfRemoteNewer().catch(() => {});
+      void syncOnce().catch(() => {});
     }
   });
 }
