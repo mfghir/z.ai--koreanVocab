@@ -1,5 +1,5 @@
 /* Word Loop PWA service worker — offline-first app shell */
-const VERSION = "v2";
+const VERSION = "v3";
 const SHELL_CACHE = `kv-shell-${VERSION}`;
 const RUNTIME_CACHE = `kv-runtime-${VERSION}`;
 

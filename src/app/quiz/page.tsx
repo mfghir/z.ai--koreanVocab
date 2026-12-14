@@ -3,11 +3,11 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/I18nProvider";
-import { allDecks, cardsForDeck } from "@/lib/data";
+import { allDecks, cardsForDeck, deckLangOf } from "@/lib/data";
 import { deckDisplayName, meaningOf } from "@/lib/i18n";
 import { addQuizRecord, markCard } from "@/lib/storage";
 import { buildQuiz, type Question, type QuizType } from "@/lib/quiz";
-import { hasKoreanVoice, speak } from "@/lib/tts";
+import { hasVoice, speak } from "@/lib/tts";
 import type { Card } from "@/lib/types";
 
 const TYPE_KEY: Record<QuizType, "quiz.ko2fa" | "quiz.fa2ko" | "quiz.audio2ko"> = {
@@ -34,8 +34,13 @@ function QuizInner() {
   const decks = useMemo(() => allDecks(), []);
 
   useEffect(() => {
-    setAudioOk(hasKoreanVoice());
-  }, []);
+    // listening questions need a voice for the deck's content language
+    setAudioOk(
+      deckId === "all"
+        ? hasVoice("ko") || hasVoice("zh") || hasVoice("en")
+        : hasVoice(deckLangOf(deckId))
+    );
+  }, [deckId]);
 
   function poolFor(id: string): Card[] {
     if (id === "all") {
@@ -57,7 +62,7 @@ function QuizInner() {
     setWrongList([]);
     setPhase("run");
     const q0 = qs[0];
-    if (q0.type === "audio2ko") speak(q0.card.korean);
+    if (q0.type === "audio2ko") speak(q0.card.korean, 1, q0.card.lang ?? "ko");
   }
 
   function choose(optKey: string) {
@@ -68,7 +73,7 @@ function QuizInner() {
     if (correct) setScore((s) => s + 1);
     else setWrongList((w) => [...w, q.card]);
     markCard(q.card.key, correct);
-    if (q.type === "audio2ko") speak(q.card.korean);
+    if (q.type === "audio2ko") speak(q.card.korean, 1, q.card.lang ?? "ko");
   }
 
   function next() {
@@ -80,7 +85,7 @@ function QuizInner() {
     const q = questions[qi + 1];
     setQi(qi + 1);
     setChosen(null);
-    if (q.type === "audio2ko") setTimeout(() => speak(q.card.korean), 250);
+    if (q.type === "audio2ko") setTimeout(() => speak(q.card.korean, 1, q.card.lang ?? "ko"), 250);
   }
 
   if (phase === "setup") {
@@ -190,7 +195,7 @@ function QuizInner() {
             </p>
             {q.type === "audio2ko" && (
               <button
-                onClick={() => speak(q.card.korean)}
+                onClick={() => speak(q.card.korean, 1, q.card.lang ?? "ko")}
                 className="mt-3 inline-flex items-center gap-2 rounded-full bg-indigo-50 px-5 py-2.5 text-sm font-bold text-indigo-600 transition active:scale-95"
               >
                 🔊 {t("quiz.replay")}

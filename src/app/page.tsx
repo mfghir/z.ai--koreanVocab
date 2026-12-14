@@ -7,7 +7,7 @@ import { useI18n } from "@/components/I18nProvider";
 import { allDecks, builtInCards } from "@/lib/data";
 import { deckDisplayName } from "@/lib/i18n";
 import { getActivityDays, getProgress, getQuizHistory, getStreak } from "@/lib/storage";
-import type { Deck, QuizRecord } from "@/lib/types";
+import type { Deck, PackLang, QuizRecord } from "@/lib/types";
 
 interface Stats {
   known: number;
@@ -19,6 +19,12 @@ interface Stats {
   quizzes: number;
   lastQuiz?: QuizRecord;
 }
+
+const LANG_SECTIONS: { lang: PackLang; key: "home.langKo" | "home.langZh" | "home.langEn" }[] = [
+  { lang: "ko", key: "home.langKo" },
+  { lang: "zh", key: "home.langZh" },
+  { lang: "en", key: "home.langEn" },
+];
 
 function DayCard({ deck, known }: { deck: Deck; known: number }) {
   const { t, num } = useI18n();
@@ -60,6 +66,7 @@ export default function HomePage() {
   const { t, num } = useI18n();
   const [stats, setStats] = useState<Stats | null>(null);
   const decks = useMemo(() => allDecks(), []);
+  const customs = useMemo(() => decks.filter((d) => d.kind === "custom"), [decks]);
 
   useEffect(() => {
     const progress = getProgress();
@@ -100,7 +107,7 @@ export default function HomePage() {
         <div className="relative flex items-center justify-between gap-4">
           <div>
             <div className="text-[11px] font-extrabold uppercase tracking-[0.25em] text-indigo-100">Word Loop</div>
-            <h1 className="mt-1 text-2xl font-extrabold">안녕! 👋</h1>
+            <h1 className="mt-1 text-2xl font-extrabold">{t("home.hello")} 👋</h1>
             <p className="mt-1 text-sm text-indigo-100">{t("home.tagline")}</p>
             <div className="mt-3 flex gap-2">
               <Link href="/review" className="rounded-full bg-white px-4 py-2 text-xs font-extrabold text-indigo-600 shadow transition active:scale-95">
@@ -147,21 +154,44 @@ export default function HomePage() {
         </Link>
       )}
 
-      {/* decks */}
+      {/* decks — grouped by content language */}
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-extrabold text-slate-800">{t("home.lessons")}</h2>
           <span className="text-xs text-slate-400">{t("home.deckCount", { n: num(decks.length) })}</span>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {decks.map((d) => (
-            <DayCard
-              key={d.id}
-              deck={d}
-              known={stats?.perDeck[d.id]?.known ?? 0}
-            />
-          ))}
-        </div>
+        {LANG_SECTIONS.map((sec) => {
+          const list = decks.filter((d) => d.kind === "day" && (d.lang ?? "ko") === sec.lang);
+          if (!list.length) return null;
+          return (
+            <div key={sec.lang} className="flex flex-col gap-2">
+              <h3 className="mt-1 text-sm font-extrabold text-indigo-500">{t(sec.key)}</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {list.map((d) => (
+                  <DayCard
+                    key={d.id}
+                    deck={d}
+                    known={stats?.perDeck[d.id]?.known ?? 0}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+        {customs.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <h3 className="mt-1 text-sm font-extrabold text-violet-500">{t("home.customSection")}</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {customs.map((d) => (
+                <DayCard
+                  key={d.id}
+                  deck={d}
+                  known={stats?.perDeck[d.id]?.known ?? 0}
+                />
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="rounded-2xl bg-white p-4 text-sm shadow-sm">

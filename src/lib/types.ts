@@ -1,3 +1,6 @@
+/** Built-in content pack languages */
+export type PackLang = "ko" | "zh" | "en";
+
 export interface VocabEntry {
   id: number;
   day: string;
@@ -10,11 +13,14 @@ export interface VocabEntry {
   example_ko: string;
   example_fa: string;
   emoji: string;
+  lang?: PackLang;
 }
 
 export interface Card {
-  /** Unique progress key, e.g. "b42" (built-in) or "u<deckId>:3" (custom deck) */
+  /** Unique progress key, e.g. "b42" (built-in ko) / "z2001" (zh) / "e3001" (en) / "u<deckId>:3" (custom deck) */
   key: string;
+  /** Content language of this card (headword lives in `korean` for legacy reasons) */
+  lang?: PackLang;
   korean: string;
   roman?: string;
   english?: string;
@@ -35,6 +41,8 @@ export interface Deck {
   id: string;
   name: string;
   kind: "day" | "custom";
+  /** Content language (day decks only; custom decks follow the AI source) */
+  lang?: PackLang;
   day?: string;
   topicKo?: string;
   topicFa?: string;

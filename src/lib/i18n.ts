@@ -2,6 +2,8 @@
  *  Adding a language: add its code to UiLang + UI_LANGS and one dictionary below.
  *  TypeScript enforces that every language provides every key. */
 
+import type { PackLang } from "./types";
+
 export type UiLang = "fa" | "en" | "zh" | "ko";
 
 export const UI_LANGS: { code: UiLang; label: string }[] = [
@@ -31,7 +33,7 @@ const fa = {
 
   "review.title": "مرور فلش‌کارت‌ها",
   "review.hint": "ضربه روی کارت = برگرداندن · تلفظ با دکمه‌ی صوتی",
-  "review.noVoice": "(صدای کره‌ای روی این مرورگر یافت نشد)",
+  "review.noVoice": "(صدای این زبان روی این مرورگر یافت نشد)",
   "review.empty": "این مجموعه خالی است.",
   "review.known": "بلدم:",
   "review.shuffle": "بُر زدن",
@@ -40,7 +42,8 @@ const fa = {
   "review.play": "پخش تلفظ",
   "review.loading": "در حال بارگذاری…",
 
-  "home.tagline": "فلش‌کارت‌های کره‌ای — با تصویر، تلفظ صوتی و آزمون",
+  "home.tagline": "Word Loop — فلش‌کارت کره‌ای، چینی و انگلیسی با تصویر، تلفظ و آزمون",
+  "home.hello": "سلام",
   "home.startReview": "شروع مرور",
   "home.quickQuiz": "آزمون سریع",
   "home.days": "{n} روز",
@@ -53,6 +56,10 @@ const fa = {
   "home.lastQuiz": "آخرین آزمون:",
   "home.lessons": "درس‌ها",
   "home.deckCount": "{n} مجموعه",
+  "home.langKo": "کره‌ای 🇰🇷",
+  "home.langZh": "چینی 🇨🇳",
+  "home.langEn": "انگلیسی 🇬🇧",
+  "home.customSection": "دسته‌های من",
   "home.knownOf": "{k} از {t} بلدم",
   "home.start": "شروع ←",
   "home.customTitle": "فلش‌کارت خودت بساز",
@@ -69,7 +76,7 @@ const fa = {
   "quiz.allDecks": "همه‌ی درس‌ها",
   "quiz.count": "تعداد سوال",
   "quiz.start": "شروع آزمون ({n} سوال)",
-  "quiz.noVoiceWarn": "⚠️ صدای کره‌ای در این مرورگر در دسترس نیست؛ سوال‌های شنیداری حذف می‌شوند.",
+  "quiz.noVoiceWarn": "⚠️ صدای این زبان در این مرورگر در دسترس نیست؛ سوال‌های شنیداری حذف می‌شوند.",
   "quiz.done": "پایان آزمون!",
   "quiz.correctPct": "{n}٪ درست",
   "quiz.wrongReview": "مرور اشتباه‌ها",
@@ -152,7 +159,7 @@ const en: Record<TKey, string> = {
 
   "review.title": "Flashcard Review",
   "review.hint": "Tap a card to flip it · audio via the speaker button",
-  "review.noVoice": "(No Korean voice found in this browser)",
+  "review.noVoice": "(No voice for this language in this browser)",
   "review.empty": "This deck is empty.",
   "review.known": "Known:",
   "review.shuffle": "Shuffle",
@@ -161,7 +168,8 @@ const en: Record<TKey, string> = {
   "review.play": "Play pronunciation",
   "review.loading": "Loading…",
 
-  "home.tagline": "Korean flashcards — with pictures, audio and quizzes",
+  "home.tagline": "Word Loop — Korean, Chinese & English flashcards with pictures, audio and quizzes",
+  "home.hello": "Hello",
   "home.startReview": "Start review",
   "home.quickQuiz": "Quick quiz",
   "home.days": "{n} days",
@@ -174,6 +182,10 @@ const en: Record<TKey, string> = {
   "home.lastQuiz": "Last quiz:",
   "home.lessons": "Lessons",
   "home.deckCount": "{n} decks",
+  "home.langKo": "Korean 🇰🇷",
+  "home.langZh": "Chinese 🇨🇳",
+  "home.langEn": "English 🇬🇧",
+  "home.customSection": "My decks",
   "home.knownOf": "{k} of {t} known",
   "home.start": "Start →",
   "home.customTitle": "Make your own flashcards",
@@ -190,7 +202,7 @@ const en: Record<TKey, string> = {
   "quiz.allDecks": "All lessons",
   "quiz.count": "Questions",
   "quiz.start": "Start quiz ({n} questions)",
-  "quiz.noVoiceWarn": "⚠️ Korean audio is unavailable in this browser; listening questions are skipped.",
+  "quiz.noVoiceWarn": "⚠️ Audio for this language is unavailable in this browser; listening questions are skipped.",
   "quiz.done": "Quiz finished!",
   "quiz.correctPct": "{n}% correct",
   "quiz.wrongReview": "Review mistakes",
@@ -271,7 +283,7 @@ const zh: Record<TKey, string> = {
 
   "review.title": "卡片复习",
   "review.hint": "点击卡片翻面 · 用发音按钮听读音",
-  "review.noVoice": "（此浏览器没有韩语语音）",
+  "review.noVoice": "（此浏览器没有该语言的语音）",
   "review.empty": "这套卡片是空的。",
   "review.known": "已会:",
   "review.shuffle": "洗牌",
@@ -280,7 +292,8 @@ const zh: Record<TKey, string> = {
   "review.play": "播放发音",
   "review.loading": "加载中…",
 
-  "home.tagline": "韩语单词卡 — 配图片、发音和测验",
+  "home.tagline": "Word Loop — 韩语、中文、英语单词卡，配图片、发音和测验",
+  "home.hello": "你好",
   "home.startReview": "开始复习",
   "home.quickQuiz": "快速测验",
   "home.days": "{n} 天",
@@ -293,6 +306,10 @@ const zh: Record<TKey, string> = {
   "home.lastQuiz": "最近测验:",
   "home.lessons": "课程",
   "home.deckCount": "{n} 套",
+  "home.langKo": "韩语 🇰🇷",
+  "home.langZh": "中文 🇨🇳",
+  "home.langEn": "英语 🇬🇧",
+  "home.customSection": "我的卡组",
   "home.knownOf": "已会 {k} / {t}",
   "home.start": "开始 →",
   "home.customTitle": "创建自己的单词卡",
@@ -309,7 +326,7 @@ const zh: Record<TKey, string> = {
   "quiz.allDecks": "全部课程",
   "quiz.count": "题目数量",
   "quiz.start": "开始测验（{n} 题）",
-  "quiz.noVoiceWarn": "⚠️ 此浏览器不支持韩语语音；将跳过听力题。",
+  "quiz.noVoiceWarn": "⚠️ 此浏览器不支持该语言的语音；将跳过听力题。",
   "quiz.done": "测验结束！",
   "quiz.correctPct": "正确率 {n}%",
   "quiz.wrongReview": "复习错题",
@@ -390,7 +407,7 @@ const ko: Record<TKey, string> = {
 
   "review.title": "플래시카드 복습",
   "review.hint": "카드를 눌러 뒤집기 · 발음은 스피커 버튼으로",
-  "review.noVoice": "(이 브라우저에 한국어 음성이 없습니다)",
+  "review.noVoice": "(이 브라우저에 이 언어 음성이 없습니다)",
   "review.empty": "이 덱은 비어 있습니다.",
   "review.known": "외운 카드:",
   "review.shuffle": "섞기",
@@ -399,7 +416,8 @@ const ko: Record<TKey, string> = {
   "review.play": "발음 재생",
   "review.loading": "불러오는 중…",
 
-  "home.tagline": "한국어 플래시카드 — 그림, 발음, 퀴즈",
+  "home.tagline": "Word Loop — 그림, 발음, 퀴즈가 있는 한국어·중국어·영어 플래시카드",
+  "home.hello": "안녕",
   "home.startReview": "복습 시작",
   "home.quickQuiz": "빠른 퀴즈",
   "home.days": "{n}일",
@@ -412,6 +430,10 @@ const ko: Record<TKey, string> = {
   "home.lastQuiz": "마지막 퀴즈:",
   "home.lessons": "레슨",
   "home.deckCount": "{n}개 덱",
+  "home.langKo": "한국어 🇰🇷",
+  "home.langZh": "중국어 🇨🇳",
+  "home.langEn": "영어 🇬🇧",
+  "home.customSection": "내 덱",
   "home.knownOf": "{t}개 중 {k}개 외움",
   "home.start": "시작 →",
   "home.customTitle": "나만의 플래시카드 만들기",
@@ -428,7 +450,7 @@ const ko: Record<TKey, string> = {
   "quiz.allDecks": "전체 레슨",
   "quiz.count": "문제 수",
   "quiz.start": "퀴즈 시작 ({n}문제)",
-  "quiz.noVoiceWarn": "⚠️ 이 브라우저에서 한국어 음성을 사용할 수 없어 듣기 문제는 제외됩니다.",
+  "quiz.noVoiceWarn": "⚠️ 이 브라우저에서 이 언어 음성을 사용할 수 없어 듣기 문제는 제외됩니다.",
   "quiz.done": "퀴즈 종료!",
   "quiz.correctPct": "정답률 {n}%",
   "quiz.wrongReview": "오답 복습",
@@ -539,12 +561,15 @@ export function meaningOf(
   return { primary: c.english ?? c.persian, secondary: c.english ? c.persian : undefined };
 }
 
-/** Localized display name for a deck (built-in day decks get a translated prefix). */
+/** Localized display name for a deck (day decks get a translated prefix + language flag). */
 export function deckDisplayName(
-  d: { kind: "day" | "custom"; name: string; day?: string },
+  d: { kind: "day" | "custom"; name: string; day?: string; lang?: PackLang },
   t: TFn,
   num: (v: string | number) => string
 ): string {
-  if (d.kind === "day" && d.day != null) return t("deck.day", { n: num(d.day) });
+  if (d.kind === "day" && d.day != null) {
+    const flag = d.lang === "zh" ? " 🇨🇳" : d.lang === "en" ? " 🇬🇧" : " 🇰🇷";
+    return t("deck.day", { n: num(d.day) }) + flag;
+  }
   return d.name;
 }

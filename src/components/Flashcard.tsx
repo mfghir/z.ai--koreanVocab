@@ -4,7 +4,7 @@ import { useState } from "react";
 import { speak } from "@/lib/tts";
 import { useI18n } from "@/components/I18nProvider";
 import { meaningOf } from "@/lib/i18n";
-import type { Card } from "@/lib/types";
+import type { Card, PackLang } from "@/lib/types";
 
 interface Props {
   card: Card;
@@ -19,13 +19,13 @@ interface Props {
   onPrev: () => void;
 }
 
-function Speaker({ text, rate, label, className }: { text: string; rate: number; label: string; className?: string }) {
+function Speaker({ text, rate, lang, label, className }: { text: string; rate: number; lang: PackLang; label: string; className?: string }) {
   return (
     <button
       type="button"
       onClick={(e) => {
         e.stopPropagation();
-        speak(text, rate);
+        speak(text, rate, lang);
       }}
       className={`inline-flex items-center gap-1 rounded-full bg-indigo-50 px-3 py-1.5 text-sm font-bold text-indigo-600 transition active:scale-95 hover:bg-indigo-100 ${className ?? ""}`}
       aria-label={label}
@@ -43,11 +43,12 @@ export default function Flashcard(props: Props) {
   const { t, num, lang } = useI18n();
   const [flipped, setFlipped] = useState(false);
   const meaning = meaningOf(card, lang);
+  const cardLang: PackLang = card.lang ?? "ko";
 
   function toggle() {
     const next = !flipped;
     setFlipped(next);
-    if (next && autoSpeak) speak(card.korean, rate);
+    if (next && autoSpeak) speak(card.korean, rate, cardLang);
   }
 
   return (
@@ -79,7 +80,7 @@ export default function Flashcard(props: Props) {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={card.img} alt="" className="h-36 w-36 rounded-2xl object-contain" />
             ) : (
-              <span className="text-7xl leading-none">{card.emoji ?? "🇰🇷"}</span>
+              <span className="text-7xl leading-none">{card.emoji ?? "🌍"}</span>
             )}
             <div dir="ltr" className="font-kr text-center text-3xl font-bold leading-snug text-slate-900">
               {card.korean}
@@ -89,7 +90,7 @@ export default function Flashcard(props: Props) {
                 {card.roman}
               </div>
             )}
-            <Speaker text={card.korean} rate={rate} label={t("card.pronounce")} />
+            <Speaker text={card.korean} rate={rate} lang={cardLang} label={t("card.pronounce")} />
             <span className="mt-1 text-xs text-slate-400">{t("card.tapHint")}</span>
           </div>
 
@@ -117,7 +118,7 @@ export default function Flashcard(props: Props) {
                   </div>
                 )}
                 <div className="mt-2 text-center">
-                  <Speaker text={card.example_ko} rate={rate} label={t("card.pronounce")} className="!py-1 !text-xs" />
+                  <Speaker text={card.example_ko} rate={rate} lang={cardLang} label={t("card.pronounce")} className="!py-1 !text-xs" />
                 </div>
               </div>
             )}

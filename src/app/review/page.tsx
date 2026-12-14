@@ -4,10 +4,10 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Flashcard from "@/components/Flashcard";
 import { useI18n } from "@/components/I18nProvider";
-import { allDecks, cardsForDeck } from "@/lib/data";
+import { allDecks, cardsForDeck, deckLangOf } from "@/lib/data";
 import { deckDisplayName } from "@/lib/i18n";
 import { getProgress, getSettings, markCard, saveSettings } from "@/lib/storage";
-import { speak, hasKoreanVoice } from "@/lib/tts";
+import { speak, hasVoice } from "@/lib/tts";
 import type { Card, Deck } from "@/lib/types";
 
 function ReviewInner() {
@@ -30,8 +30,12 @@ function ReviewInner() {
     const s = getSettings();
     setSettings(s);
     setProgress(getProgress());
-    setAudioOk(hasKoreanVoice());
   }, []);
+
+  // audio availability depends on the deck's content language
+  useEffect(() => {
+    setAudioOk(hasVoice(deckLangOf(deckId)));
+  }, [deckId]);
 
   useEffect(() => {
     setOrder(cards.map((_, i) => i));
@@ -158,7 +162,7 @@ function ReviewInner() {
           />
         </label>
         <button
-          onClick={() => speak(card.korean, settings.rate)}
+          onClick={() => speak(card.korean, settings.rate, card.lang ?? "ko")}
           className="rounded-full bg-indigo-50 px-3 py-1.5 font-bold text-indigo-600"
         >
           🔊 {t("review.play")}
