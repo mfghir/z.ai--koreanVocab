@@ -3,13 +3,16 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Flashcard from "@/components/Flashcard";
-import { allDecks, cardsForDeck, toFaDigits } from "@/lib/data";
+import { useI18n } from "@/components/I18nProvider";
+import { allDecks, cardsForDeck } from "@/lib/data";
+import { deckDisplayName } from "@/lib/i18n";
 import { getProgress, getSettings, markCard, saveSettings } from "@/lib/storage";
 import { speak, hasKoreanVoice } from "@/lib/tts";
 import type { Card, Deck } from "@/lib/types";
 
 function ReviewInner() {
   const params = useSearchParams();
+  const { t, num } = useI18n();
   const initial = params.get("deck") ?? "day:1";
 
   const [deckId, setDeckId] = useState(initial);
@@ -55,7 +58,7 @@ function ReviewInner() {
     return (
       <div className="flex flex-col items-center gap-3 py-24 text-center text-slate-500">
         <span className="text-5xl">🗂️</span>
-        <p>این مجموعه خالی است.</p>
+        <p>{t("review.empty")}</p>
       </div>
     );
   }
@@ -63,10 +66,10 @@ function ReviewInner() {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-extrabold text-slate-800">مرور فلش‌کارت‌ها</h1>
+        <h1 className="text-xl font-extrabold text-slate-800">{t("review.title")}</h1>
         <p className="text-xs text-slate-400">
-          ضربه روی کارت = برگرداندن · تلفظ با دکمه‌ی صوتی
-          {!audioOk && <span className="text-amber-500"> (صدای کره‌ای روی این مرورگر یافت نشد)</span>}
+          {t("review.hint")}
+          {!audioOk && <span className="text-amber-500"> {t("review.noVoice")}</span>}
         </p>
       </header>
 
@@ -82,16 +85,22 @@ function ReviewInner() {
                 : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-indigo-300"
             }`}
           >
-            {d.name}
+            {deckDisplayName(d, t, num)}
           </button>
         ))}
       </div>
 
       {/* session bar */}
       <div className="flex items-center justify-between rounded-2xl bg-white px-4 py-2.5 text-xs shadow-sm">
-        <span className="font-bold text-slate-700">{deckByIdName(decks, deckId)}</span>
+        <span className="font-bold text-slate-700">
+          {deckDisplayName(
+            decks.find((d) => d.id === deckId) ?? { kind: "custom", name: deckId },
+            t,
+            num
+          )}
+        </span>
         <span className="text-slate-400">
-          بلدم: <b className="text-emerald-600">{toFaDigits(knownCount)}</b> / {toFaDigits(ordered.length)}
+          {t("review.known")} <b className="text-emerald-600">{num(knownCount)}</b> / {num(ordered.length)}
         </span>
         <button
           onClick={() => setShuffle((s) => !s)}
@@ -99,7 +108,7 @@ function ReviewInner() {
             shuffle ? "bg-violet-100 text-violet-700" : "bg-slate-100 text-slate-500"
           }`}
         >
-          🔀 بُر زدن
+          🔀 {t("review.shuffle")}
         </button>
       </div>
 
@@ -129,10 +138,10 @@ function ReviewInner() {
             }}
             className="h-4 w-4 accent-indigo-600"
           />
-          پخش خودکار تلفظ
+          {t("review.autoSpeak")}
         </label>
         <label className="flex items-center gap-2 text-slate-600">
-          سرعت
+          {t("review.speed")}
           <input
             type="range"
             min={0.5}
@@ -152,20 +161,17 @@ function ReviewInner() {
           onClick={() => speak(card.korean, settings.rate)}
           className="rounded-full bg-indigo-50 px-3 py-1.5 font-bold text-indigo-600"
         >
-          🔊 پخش تلفظ
+          🔊 {t("review.play")}
         </button>
       </div>
     </div>
   );
 }
 
-function deckByIdName(decks: Deck[], id: string): string {
-  return decks.find((d) => d.id === id)?.name ?? id;
-}
-
 export default function ReviewPage() {
+  const { t } = useI18n();
   return (
-    <Suspense fallback={<div className="py-24 text-center text-sm text-slate-400">در حال بارگذاری…</div>}>
+    <Suspense fallback={<div className="py-24 text-center text-sm text-slate-400">{t("review.loading")}</div>}>
       <ReviewInner />
     </Suspense>
   );

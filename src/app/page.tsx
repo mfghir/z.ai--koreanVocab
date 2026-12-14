@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import ProgressRing from "@/components/ProgressRing";
-import { allDecks, builtInCards, toFaDigits } from "@/lib/data";
+import { useI18n } from "@/components/I18nProvider";
+import { allDecks, builtInCards } from "@/lib/data";
+import { deckDisplayName } from "@/lib/i18n";
 import { getActivityDays, getProgress, getQuizHistory, getStreak } from "@/lib/storage";
-import type { QuizRecord } from "@/lib/types";
+import type { Deck, QuizRecord } from "@/lib/types";
 
 interface Stats {
   known: number;
@@ -18,22 +20,28 @@ interface Stats {
   lastQuiz?: QuizRecord;
 }
 
-function DayCard({ id, name, topicFa, count, known, day }: { id: string; name: string; topicFa?: string; count: number; known: number; day?: string }) {
+function DayCard({ deck, known }: { deck: Deck; known: number }) {
+  const { t, num } = useI18n();
+  const count = deck.count;
   const pct = count ? Math.round((known / count) * 100) : 0;
+  const name = deckDisplayName(deck, t, num);
   return (
     <Link
-      href={`/review?deck=${encodeURIComponent(id)}`}
+      href={`/review?deck=${encodeURIComponent(deck.id)}`}
       className="rise group flex flex-col gap-2 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
     >
       <div className="flex items-center justify-between">
         <span className="text-sm font-extrabold text-slate-800">{name}</span>
-        {day && (
+        {deck.day && (
           <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-500">
-            D{toFaDigits(day)}
+            D{num(deck.day)}
           </span>
         )}
       </div>
-      {topicFa && <span className="truncate text-xs text-slate-500">{topicFa}</span>}
+      {deck.topicFa && <span className="truncate text-xs text-slate-500">{deck.topicFa}</span>}
+      {!deck.topicFa && deck.kind === "custom" && (
+        <span className="truncate text-xs text-slate-500">{t("home.aiDeck")}</span>
+      )}
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
         <div
           className="h-full rounded-full bg-gradient-to-l from-indigo-500 to-violet-500 transition-all"
@@ -41,14 +49,15 @@ function DayCard({ id, name, topicFa, count, known, day }: { id: string; name: s
         />
       </div>
       <div className="flex justify-between text-[11px] text-slate-400">
-        <span>{toFaDigits(known)} از {toFaDigits(count)} بلدم</span>
-        <span className="font-bold text-indigo-500 opacity-0 transition group-hover:opacity-100">شروع ←</span>
+        <span>{t("home.knownOf", { k: num(known), t: num(count) })}</span>
+        <span className="font-bold text-indigo-500 opacity-0 transition group-hover:opacity-100">{t("home.start")}</span>
       </div>
     </Link>
   );
 }
 
 export default function HomePage() {
+  const { t, num } = useI18n();
   const [stats, setStats] = useState<Stats | null>(null);
   const decks = useMemo(() => allDecks(), []);
 
@@ -91,20 +100,20 @@ export default function HomePage() {
         <div className="relative flex items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-extrabold">안녕! 👋</h1>
-            <p className="mt-1 text-sm text-indigo-100">فلش‌کارت‌های کره‌ای — با تصویر، تلفظ صوتی و آزمون</p>
+            <p className="mt-1 text-sm text-indigo-100">{t("home.tagline")}</p>
             <div className="mt-3 flex gap-2">
               <Link href="/review" className="rounded-full bg-white px-4 py-2 text-xs font-extrabold text-indigo-600 shadow transition active:scale-95">
-                شروع مرور
+                {t("home.startReview")}
               </Link>
               <Link href="/quiz" className="rounded-full bg-white/15 px-4 py-2 text-xs font-bold text-white ring-1 ring-white/30 transition active:scale-95">
-                آزمون سریع
+                {t("home.quickQuiz")}
               </Link>
             </div>
           </div>
           <div className="shrink-0 text-center">
             <div className="text-4xl">🔥</div>
             <div className="mt-1 rounded-full bg-white/15 px-3 py-1 text-xs font-bold ring-1 ring-white/25">
-              {stats ? `${toFaDigits(stats.streak)} روز` : "—"}
+              {stats ? t("home.days", { n: num(stats.streak) }) : "—"}
             </div>
           </div>
         </div>
@@ -117,22 +126,22 @@ export default function HomePage() {
             value={stats ? (stats.known / builtInCards.length) * 100 : 0}
             size={86}
             stroke={8}
-            sublabel="بلدم"
+            sublabel={t("home.knownSub")}
           />
           <span className="text-xs text-slate-500">
-            {stats ? `${toFaDigits(stats.known)} / ${toFaDigits(builtInCards.length)} لغت` : "…"}
+            {stats ? t("home.wordsOf", { k: num(stats.known), t: num(builtInCards.length) }) : "…"}
           </span>
         </div>
-        <StatCard emoji="👀" label="مرورشده" value={stats ? toFaDigits(stats.seen) : "…"} />
-        <StatCard emoji="🎯" label="دقت پاسخ" value={stats?.accuracy != null ? `${toFaDigits(stats.accuracy)}٪` : "—"} />
-        <StatCard emoji="📝" label="آزمون‌ها" value={stats ? toFaDigits(stats.quizzes) : "…"} />
+        <StatCard emoji="👀" label={t("home.seen")} value={stats ? num(stats.seen) : "…"} />
+        <StatCard emoji="🎯" label={t("home.accuracy")} value={stats?.accuracy != null ? `${num(stats.accuracy)}٪` : "—"} />
+        <StatCard emoji="📝" label={t("home.quizzes")} value={stats ? num(stats.quizzes) : "…"} />
       </section>
 
       {stats?.lastQuiz && (
         <Link href="/progress" className="flex items-center justify-between rounded-2xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm text-indigo-700">
-          <span>آخرین آزمون: {stats.lastQuiz.deckName}</span>
+          <span>{t("home.lastQuiz")} {stats.lastQuiz.deckName}</span>
           <span className="font-extrabold">
-            {toFaDigits(stats.lastQuiz.score)}/{toFaDigits(stats.lastQuiz.total)} 🎯
+            {num(stats.lastQuiz.score)}/{num(stats.lastQuiz.total)} 🎯
           </span>
         </Link>
       )}
@@ -140,19 +149,15 @@ export default function HomePage() {
       {/* decks */}
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-extrabold text-slate-800">درس‌ها</h2>
-          <span className="text-xs text-slate-400">{toFaDigits(decks.length)} مجموعه</span>
+          <h2 className="text-lg font-extrabold text-slate-800">{t("home.lessons")}</h2>
+          <span className="text-xs text-slate-400">{t("home.deckCount", { n: num(decks.length) })}</span>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {decks.map((d) => (
             <DayCard
               key={d.id}
-              id={d.id}
-              name={d.name}
-              topicFa={d.kind === "day" ? d.topicFa : "دسته‌ی ساخته‌شده با هوش مصنوعی"}
-              count={d.count}
+              deck={d}
               known={stats?.perDeck[d.id]?.known ?? 0}
-              day={d.day}
             />
           ))}
         </div>
@@ -162,25 +167,22 @@ export default function HomePage() {
         <div className="flex items-start gap-3">
           <span className="text-2xl">🤖</span>
           <div className="flex-1">
-            <p className="font-bold text-slate-700">فلش‌کارت خودت بساز</p>
-            <p className="mt-1 text-xs leading-5 text-slate-500">
-              عکس صفحه‌ی کتاب یا متن لغت‌ها را بفرست تا هوش مصنوعی خودش فلش‌کارت‌ها را با تصویر بسازد و به
-              مرور و آزمون اضافه کند.
-            </p>
+            <p className="font-bold text-slate-700">{t("home.customTitle")}</p>
+            <p className="mt-1 text-xs leading-5 text-slate-500">{t("home.customBody")}</p>
             <Link
               href="/ai"
               className="mt-2 inline-block rounded-full bg-gradient-to-l from-indigo-600 to-violet-600 px-4 py-2 text-xs font-extrabold text-white shadow transition active:scale-95"
             >
-              ساخت با هوش مصنوعی ✨
+              {t("home.customCta")}
             </Link>
           </div>
         </div>
       </section>
 
       <p className="pb-2 text-center text-[11px] leading-5 text-slate-400">
-        بعد از باز کردن اولیه، مرور و آزمون بدون اینترنت هم کار می‌کند.
+        {t("home.footer1")}
         <br />
-        فقط ساخت فلش‌کارت با هوش مصنوعی به اینترنت نیاز دارد.
+        {t("home.footer2")}
       </p>
     </div>
   );
