@@ -4,6 +4,7 @@ import "./globals.css";
 import BottomNav from "@/components/BottomNav";
 import ServiceWorker from "@/components/ServiceWorker";
 import SyncBoot from "@/components/SyncBoot";
+import { I18nProvider } from "@/components/I18nProvider";
 
 const vazir = Vazirmatn({
   subsets: ["arabic"],
@@ -39,10 +40,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fa" dir="rtl" className={`${vazir.variable} ${kr.variable}`}>
       <body className="min-h-dvh antialiased">
-        <main className="mx-auto w-full max-w-3xl px-4 pb-24 pt-5">{children}</main>
-        <BottomNav />
-        <ServiceWorker />
-        <SyncBoot />
+        <I18nProvider>
+          <main className="mx-auto w-full max-w-3xl px-4 pb-24 pt-5">{children}</main>
+          <BottomNav />
+          <ServiceWorker />
+          <SyncBoot />
+        </I18nProvider>
       </body>
     </html>
   );

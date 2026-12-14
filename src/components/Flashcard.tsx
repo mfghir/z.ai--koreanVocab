@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { speak } from "@/lib/tts";
-import { toFaDigits } from "@/lib/data";
+import { useI18n } from "@/components/I18nProvider";
+import { meaningOf } from "@/lib/i18n";
 import type { Card } from "@/lib/types";
 
 interface Props {
@@ -18,7 +19,7 @@ interface Props {
   onPrev: () => void;
 }
 
-function Speaker({ text, rate, className }: { text: string; rate: number; className?: string }) {
+function Speaker({ text, rate, label, className }: { text: string; rate: number; label: string; className?: string }) {
   return (
     <button
       type="button"
@@ -27,19 +28,21 @@ function Speaker({ text, rate, className }: { text: string; rate: number; classN
         speak(text, rate);
       }}
       className={`inline-flex items-center gap-1 rounded-full bg-indigo-50 px-3 py-1.5 text-sm font-bold text-indigo-600 transition active:scale-95 hover:bg-indigo-100 ${className ?? ""}`}
-      aria-label="تلفظ صوتی"
+      aria-label={label}
     >
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
         <path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.4 5.6a9 9 0 0 1 0 12.8" />
       </svg>
-      تلفظ
+      {label}
     </button>
   );
 }
 
 export default function Flashcard(props: Props) {
   const { card, index, total, autoSpeak, showRoman, rate, onKnown, onAgain, onNext, onPrev } = props;
+  const { t, num, lang } = useI18n();
   const [flipped, setFlipped] = useState(false);
+  const meaning = meaningOf(card, lang);
 
   function toggle() {
     const next = !flipped;
@@ -50,9 +53,7 @@ export default function Flashcard(props: Props) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between text-sm text-slate-500">
-        <span>
-          کارت {toFaDigits(index + 1)} از {toFaDigits(total)}
-        </span>
+        <span>{t("card.counter", { n: num(index + 1), total: num(total) })}</span>
         {card.topicFa && <span className="truncate ps-4 text-xs">{card.topicFa}</span>}
       </div>
 
@@ -88,8 +89,8 @@ export default function Flashcard(props: Props) {
                 {card.roman}
               </div>
             )}
-            <Speaker text={card.korean} rate={rate} />
-            <span className="mt-1 text-xs text-slate-400">برای دیدن معنی ضربه بزن</span>
+            <Speaker text={card.korean} rate={rate} label={t("card.pronounce")} />
+            <span className="mt-1 text-xs text-slate-400">{t("card.tapHint")}</span>
           </div>
 
           {/* back */}
@@ -97,12 +98,12 @@ export default function Flashcard(props: Props) {
             <div dir="ltr" className="font-kr text-center text-2xl font-bold text-slate-900">
               {card.korean}
             </div>
-            {card.persian && (
-              <div className="text-center text-lg font-bold text-indigo-700">{card.persian}</div>
+            {meaning.primary && (
+              <div className="text-center text-lg font-bold text-indigo-700">{meaning.primary}</div>
             )}
-            {card.english && (
-              <div dir="ltr" className="text-center text-sm text-slate-500">
-                {card.english}
+            {meaning.secondary && (
+              <div dir="auto" className="text-center text-sm text-slate-500">
+                {meaning.secondary}
               </div>
             )}
             {card.example_ko && (
@@ -116,7 +117,7 @@ export default function Flashcard(props: Props) {
                   </div>
                 )}
                 <div className="mt-2 text-center">
-                  <Speaker text={card.example_ko} rate={rate} className="!py-1 !text-xs" />
+                  <Speaker text={card.example_ko} rate={rate} label={t("card.pronounce")} className="!py-1 !text-xs" />
                 </div>
               </div>
             )}
@@ -124,30 +125,57 @@ export default function Flashcard(props: Props) {
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-2">
-        <button onClick={onPrev} className="rounded-2xl bg-white px-2 py-3 text-sm font-bold text-slate-600 shadow-sm ring-1 ring-slate-200 transition active:scale-95">
-          قبلی
+      {/* navigation row: prev / flip / next */}
+      <div className="grid grid-cols-3 gap-2">
+        <button
+          onClick={onPrev}
+          className="flex items-center justify-center gap-1.5 rounded-2xl bg-white px-2 py-3 text-sm font-bold text-slate-600 shadow-sm ring-1 ring-slate-200 transition active:scale-95"
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4 rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M15 18 9 12l6-6" />
+          </svg>
+          {t("card.prev")}
         </button>
-        <button onClick={toggle} className="rounded-2xl bg-white px-2 py-3 text-sm font-bold text-indigo-600 shadow-sm ring-1 ring-indigo-200 transition active:scale-95">
-          برگردان
+        <button
+          onClick={toggle}
+          className="flex items-center justify-center gap-1.5 rounded-2xl bg-white px-2 py-3 text-sm font-bold text-indigo-600 shadow-sm ring-1 ring-indigo-200 transition active:scale-95"
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+          {t("card.flip")}
         </button>
+        <button
+          onClick={onNext}
+          className="flex items-center justify-center gap-1.5 rounded-2xl bg-white px-2 py-3 text-sm font-bold text-slate-600 shadow-sm ring-1 ring-slate-200 transition active:scale-95"
+        >
+          {t("card.next")}
+          <svg viewBox="0 0 24 24" className="h-4 w-4 rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
+      </div>
+
+      {/* answer row: don't know / know */}
+      <div className="grid grid-cols-2 gap-2">
         <button
           onClick={() => {
             onAgain();
             setFlipped(false);
           }}
-          className="rounded-2xl bg-rose-50 px-2 py-3 text-sm font-bold text-rose-600 ring-1 ring-rose-200 transition active:scale-95"
+          className="rounded-2xl bg-rose-50 px-2 py-3.5 text-sm font-bold text-rose-600 ring-1 ring-rose-200 transition active:scale-95"
         >
-          دوباره
+          ✗ {t("card.dontKnow")}
         </button>
         <button
           onClick={() => {
             onKnown();
             setFlipped(false);
           }}
-          className="rounded-2xl bg-emerald-500 px-2 py-3 text-sm font-bold text-white shadow-sm shadow-emerald-200 transition active:scale-95"
+          className="rounded-2xl bg-emerald-500 px-2 py-3.5 text-sm font-bold text-white shadow-sm shadow-emerald-200 transition active:scale-95"
         >
-          بلدم ✓
+          ✓ {t("card.know")}
         </button>
       </div>
     </div>
