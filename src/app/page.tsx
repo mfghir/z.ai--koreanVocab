@@ -99,7 +99,8 @@ export default function HomePage() {
         <div className="absolute -bottom-14 right-10 h-44 w-44 rounded-full bg-white/10" />
         <div className="relative flex items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-extrabold">안녕! 👋</h1>
+            <div className="text-[11px] font-extrabold uppercase tracking-[0.25em] text-indigo-100">Word Loop</div>
+            <h1 className="mt-1 text-2xl font-extrabold">안녕! 👋</h1>
             <p className="mt-1 text-sm text-indigo-100">{t("home.tagline")}</p>
             <div className="mt-3 flex gap-2">
               <Link href="/review" className="rounded-full bg-white px-4 py-2 text-xs font-extrabold text-indigo-600 shadow transition active:scale-95">

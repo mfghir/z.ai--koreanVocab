@@ -21,10 +21,10 @@ const kr = Noto_Sans_KR({
 });
 
 export const metadata: Metadata = {
-  title: "فلش‌کارت کره‌ای",
-  description: "مرور لغات کره‌ای با تصویر و تلفظ صوتی، آزمون و پیگیری پیشرفت — به‌صورت آفلاین",
+  title: "Word Loop",
+  description: "Word Loop — مرور لغات با تصویر و تلفظ صوتی، آزمون و پیگیری پیشرفت، چندزبانه و همگام‌سازی بین دستگاه‌ها — به‌صورت آفلاین",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "فلش‌کارت کره‌ای" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "Word Loop" },
   icons: {
     icon: [{ url: "/icons/icon.svg", type: "image/svg+xml" }],
   },
