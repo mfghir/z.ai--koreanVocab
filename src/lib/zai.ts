@@ -7,6 +7,14 @@
  *  2. `z-ai-web-dev-sdk` → `ZAI.create()` — reads `.z-ai-config` from cwd / home / /etc
  *     (works in the sandbox and local development out of the box).
  *
+ * Model selection (default = the FREE flash tiers on the Z.ai platform):
+ *   chat   → ZAI_CHAT_MODEL   || glm-4.7-flash   (fallback glm-4.5-flash)   — free
+ *   vision → ZAI_VISION_MODEL || glm-4.6v-flash                              — free
+ *   image  → ZAI_IMAGE_MODEL  || glm-image       (fallback cogview-4)        — paid per image
+ * If the configured/default model does not exist on the platform, the next candidate
+ * is tried automatically. Balance/quota errors (429 / code 1113) are NOT retried —
+ * they are surfaced to the caller so a friendly message can be shown.
+ *
  * Both paths expose the same minimal surface used by the routes:
  *   chat.completions.create({ messages, thinking?, model? })
  *   chat.completions.createVision({ model?, messages, thinking? })
@@ -30,6 +38,51 @@ export interface MinimalZai {
     generations: {
       create(body: { prompt: string; size?: string; model?: string }): Promise<AnyObj>;
     };
+  };
+}
+
+const CHAT_MODELS = [process.env.ZAI_CHAT_MODEL, "glm-4.7-flash", "glm-4.5-flash"].filter(Boolean) as string[];
+const VISION_MODELS = [process.env.ZAI_VISION_MODEL, "glm-4.6v-flash", "glm-4.5v"].filter(Boolean) as string[];
+const IMAGE_MODELS = [process.env.ZAI_IMAGE_MODEL, "glm-image", "cogview-4"].filter(Boolean) as string[];
+
+/** Errors worth trying the next model for: wrong/unavailable model id.
+ *  Balance (1113), rate limits and network errors must propagate immediately. */
+const MODEL_RETRY_RE = /1211|model.*(does not exist|not exist|not found|invalid|unsupported|unavailable)|invalid model/i;
+
+/** True when the API rejected the request because the account has no balance / resource package. */
+export function isBalanceError(msg: string): boolean {
+  return /1113|insufficient balance|no resource package|please recharge/i.test(msg);
+}
+
+async function runChain(models: string[], fn: (model: string) => Promise<AnyObj>): Promise<AnyObj> {
+  let lastErr: unknown;
+  for (const model of models) {
+    try {
+      return await fn(model);
+    } catch (e) {
+      lastErr = e;
+      const msg = String((e as Error)?.message ?? e);
+      if (!MODEL_RETRY_RE.test(msg)) throw e;
+    }
+  }
+  throw lastErr;
+}
+
+/** Wrap any underlying client so model-less calls use the candidate chain above. */
+function withFallbacks(client: MinimalZai): MinimalZai {
+  return {
+    chat: {
+      completions: {
+        create: (body) => runChain(CHAT_MODELS, (model) => client.chat.completions.create({ ...body, model })),
+        createVision: (body) =>
+          runChain(VISION_MODELS, (model) => client.chat.completions.createVision({ ...body, model })),
+      },
+    },
+    images: {
+      generations: {
+        create: (body) => runChain(IMAGE_MODELS, (model) => client.images.generations.create({ ...body, model })),
+      },
+    },
   };
 }
 
@@ -62,7 +115,8 @@ async function downloadImageAsBase64(url: string): Promise<string> {
 
 /** Minimal REST client speaking the Z.ai open-platform protocol:
  *  `POST {base}/chat/completions` (text + vision via multimodal content parts)
- *  and `POST {base}/images/generations`. */
+ *  and `POST {base}/images/generations`. Image results are returned as base64
+ *  whether the platform answers with a URL or inline b64. */
 function envClient(baseUrl: string, apiKey: string): MinimalZai {
   const base = baseUrl.replace(/\/+$/, "");
   return {
@@ -71,13 +125,11 @@ function envClient(baseUrl: string, apiKey: string): MinimalZai {
         create: (body) =>
           postJson(`${base}/chat/completions`, apiKey, {
             ...body,
-            model: body.model ?? process.env.ZAI_CHAT_MODEL ?? "glm-4.6",
             thinking: body.thinking ?? { type: "disabled" },
           }),
         createVision: (body) =>
           postJson(`${base}/chat/completions`, apiKey, {
             ...body,
-            model: body.model ?? process.env.ZAI_VISION_MODEL ?? "glm-4.5v",
             thinking: body.thinking ?? { type: "disabled" },
           }),
       },
@@ -85,10 +137,7 @@ function envClient(baseUrl: string, apiKey: string): MinimalZai {
     images: {
       generations: {
         create: async (body) => {
-          const result = await postJson(`${base}/images/generations`, apiKey, {
-            model: process.env.ZAI_IMAGE_MODEL ?? "cogview-3-flash",
-            ...body,
-          });
+          const result = await postJson(`${base}/images/generations`, apiKey, body);
           const rows: { url?: string; b64_json?: string; base64?: string }[] = result.data ?? [];
           const data = await Promise.all(
             rows.map(async (item) => {
@@ -111,11 +160,11 @@ export async function getZAI(): Promise<MinimalZai | null> {
   const baseUrl = process.env.ZAI_BASE_URL;
   const apiKey = process.env.ZAI_API_KEY;
   if (baseUrl && apiKey) {
-    cached = envClient(baseUrl, apiKey);
+    cached = withFallbacks(envClient(baseUrl, apiKey));
     return cached;
   }
   try {
-    cached = (await ZAI.create()) as unknown as MinimalZai;
+    cached = withFallbacks((await ZAI.create()) as unknown as MinimalZai);
   } catch {
     cached = null;
   }

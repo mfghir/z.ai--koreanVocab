@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getZAI } from "@/lib/zai";
+import { getZAI, isBalanceError } from "@/lib/zai";
 
 export const maxDuration = 300;
 
@@ -37,6 +37,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ image: b64 });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "خطای نامشخص در تولید تصویر";
+    if (isBalanceError(msg)) {
+      return NextResponse.json(
+        {
+          error:
+            "تولید تصویر نیاز به شارژ حساب Z.ai دارد (هر تصویر ≈ ۰٫۰۱۵ دلار، خطای 1113). از z.ai/manage-apikey/billing مقدار کمی شارژ کنید، یا بدون تصویر ادامه دهید — ساخت کارت از متن و عکس با مدل‌های رایگان کار می‌کند.",
+        },
+        { status: 402 }
+      );
+    }
     return NextResponse.json({ error: msg }, { status: 502 });
   }
 }

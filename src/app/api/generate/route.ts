@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getZAI } from "@/lib/zai";
+import { getZAI, isBalanceError } from "@/lib/zai";
 import type { PackLang } from "@/lib/types";
 
 export const maxDuration = 300;
@@ -133,7 +133,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "تصویر معتبر ارسال نشده است" }, { status: 400 });
       }
       const completion = await zai.chat.completions.createVision({
-        model: "glm-4.5v",
         messages: [
           {
             role: "user",
@@ -174,6 +173,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ cards, lang });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "خطای نامشخص در پردازش";
+    if (isBalanceError(msg)) {
+      return NextResponse.json(
+        {
+          error:
+            "موجودی حساب Z.ai شما تمام شده است (خطای 1113). ساخت فلش‌کارت از «متن» و «عکس» با مدل‌های رایگان باید کار کند؛ اگر این خطا را می‌بینید یعنی مدل پولی تنظیم شده یا اعتبار رایگان به پایان رسیده — از z.ai/manage-apikey/billing حساب را شارژ کنید یا متغیرهای ZAI_CHAT_MODEL / ZAI_VISION_MODEL را روی مدل‌های Flash بگذارید.",
+        },
+        { status: 402 }
+      );
+    }
     return NextResponse.json({ error: msg }, { status: 502 });
   }
 }
