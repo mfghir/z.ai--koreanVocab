@@ -142,7 +142,11 @@ export default function AiPage() {
   async function illustrateAll() {
     if (!drafts) return;
     for (let i = 0; i < drafts.length; i++) {
-      if (!drafts[i].img) await illustrate(i);
+      if (!drafts[i].img) {
+        await illustrate(i);
+        // small pause between cards — gentler on the image API rate limits
+        await new Promise((r) => setTimeout(r, 1500));
+      }
     }
   }
 

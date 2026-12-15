@@ -36,6 +36,22 @@ export async function POST(req: NextRequest) {
     if (!b64) throw new Error("تصویری تولید نشد");
     return NextResponse.json({ image: b64 });
   } catch (e) {
+    // Z.ai image gen is paid (≈$0.015/image) and can be overloaded — try the free
+    // Pollinations endpoint next (no key needed; ~1 image / 45 s per network).
+    try {
+      const seed = Math.floor(Math.random() * 1_000_000);
+      const pRes = await fetch(
+        `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${seed}`,
+        { signal: AbortSignal.timeout(110_000) }
+      );
+      const ct = pRes.headers.get("content-type") ?? "";
+      if (pRes.ok && ct.startsWith("image/")) {
+        const b64 = Buffer.from(await pRes.arrayBuffer()).toString("base64");
+        return NextResponse.json({ image: b64 });
+      }
+    } catch {
+      /* fall through to the Z.ai error handling below */
+    }
     const msg = e instanceof Error ? e.message : "خطای نامشخص در تولید تصویر";
     if (isBalanceError(msg)) {
       return NextResponse.json(

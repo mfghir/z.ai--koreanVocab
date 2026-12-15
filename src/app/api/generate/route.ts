@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getZAI, isBalanceError } from "@/lib/zai";
+import { getZAI, isBalanceError, isOverloadError } from "@/lib/zai";
 import type { PackLang } from "@/lib/types";
 
 export const maxDuration = 300;
@@ -177,9 +177,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "موجودی حساب Z.ai شما تمام شده است (خطای 1113). ساخت فلش‌کارت از «متن» و «عکس» با مدل‌های رایگان باید کار کند؛ اگر این خطا را می‌بینید یعنی مدل پولی تنظیم شده یا اعتبار رایگان به پایان رسیده — از z.ai/manage-apikey/billing حساب را شارژ کنید یا متغیرهای ZAI_CHAT_MODEL / ZAI_VISION_MODEL را روی مدل‌های Flash بگذارید.",
+            "موجودی حساب Z.ai شما تمام شده است (خطای 1113). ساخت فلش‌کارت از «متن» و «عکس» با مدل‌های رایگان باید کار کند؛ اگر این خطا را می‌بینید یعنی مدل پولی تنظیم شده یا اعتبار رایگان به پایان رسیده — از z.ai/manage-apikey/billing حساب را شارژ کنید یا کلید رایگان Google Gemini را در متغیر GEMINI_API_KEY تنظیم کنید تا خودکار به آن سوئیچ شود.",
         },
         { status: 402 }
+      );
+    }
+    if (isOverloadError(msg)) {
+      return NextResponse.json(
+        {
+          error:
+            "سرویس هوش مصنوعی این لحظه شلوغ است (خطای 1305) — برنامه چند بار با تأخیر تلاش کرد و موفق نشد. چند لحظه بعد دوباره امتحان کنید؛ معمولاً دوباره کار می‌کند. برای پایداری بیشتر، کلید رایگان Google Gemini (از aistudio.google.com/apikey) را در متغیر محیطی GEMINI_API_KEY بگذارید تا در این حالت خودکار به آن سوئیچ شود.",
+        },
+        { status: 503 }
       );
     }
     return NextResponse.json({ error: msg }, { status: 502 });
