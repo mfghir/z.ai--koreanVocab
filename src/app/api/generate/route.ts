@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getZAI, isBalanceError, isOverloadError } from "@/lib/zai";
-import type { PackLang } from "@/lib/types";
 
 export const maxDuration = 300;
 
 /** Per-language prompt spec. The legacy field names (`korean`, `example_ko`) are kept for
  *  compatibility with the Card type — they simply hold the headword / example of the target
- *  language selected by the user. */
-const LANG_SPECS: Record<PackLang, { teacher: string; headword: string; roman: string; example: string }> = {
+ *  language selected by the user. Unknown (user-added) languages fall back to a generic
+ *  spec built from the language's display name. */
+const LANG_SPECS: Record<string, { teacher: string; headword: string; roman: string; example: string }> = {
   ko: {
     teacher: "an expert Korean language teacher building flashcards for a Persian-speaking learner",
     headword: '"korean" MUST be the word in Hangul. Keep particles/grammar exactly as in the source (e.g. "실력이 늘다").',
@@ -28,8 +28,26 @@ const LANG_SPECS: Record<PackLang, { teacher: string; headword: string; roman: s
   },
 };
 
-function systemPrompt(lang: PackLang): string {
-  const s = LANG_SPECS[lang] ?? LANG_SPECS.ko;
+function specFor(lang: string, langName?: string): { teacher: string; headword: string; roman: string; example: string } {
+  const known = LANG_SPECS[lang];
+  if (known) return known;
+  // user-added language — derive a generic spec from its display name (strip flag emoji)
+  const name =
+    (langName ?? "")
+      .replace(/\p{Extended_Pictographic}/gu, "")
+      .replace(/[-–—:]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim() || "the target";
+  return {
+    teacher: `an expert ${name} language teacher building flashcards for a Persian-speaking learner`,
+    headword: `"korean" MUST be the word in ${name}, exactly as spelled in the source (keep the native script).`,
+    roman: '"roman" is a simple Latin transliteration of the word (leave it empty if the word is already in Latin script).',
+    example: `"example_ko" is a short natural ${name} sentence using the word.`,
+  };
+}
+
+function systemPrompt(spec: { teacher: string; headword: string; roman: string; example: string }): string {
+  const s = spec;
   return `You are ${s.teacher}.
 The user gives you either raw text (a word list, a topic, or a paragraph) or an image (a photo of textbook/flashcard pages).
 Task: extract or compose the vocabulary items and return them as flashcards IN THE TARGET LANGUAGE of this prompt.
@@ -66,6 +84,8 @@ interface GenCard {
   example_ko?: string;
   example_fa?: string;
   emoji?: string;
+  /** [x1, y1, x2, y2] normalized 0–1000 — picture region of this word in the uploaded sheet */
+  bbox?: number[] | null;
 }
 
 function extractJsonArray(text: string): GenCard[] {
@@ -85,6 +105,19 @@ function extractJsonArray(text: string): GenCard[] {
   }
 }
 
+/** Validate + order a model-provided bbox; undefined when it can't be a real region. */
+function cleanBbox(raw: unknown): number[] | undefined {
+  if (!Array.isArray(raw) || raw.length !== 4 || !raw.every((v) => typeof v === "number" && isFinite(v))) return undefined;
+  const [x1, y1, x2, y2] = raw as number[];
+  const left = Math.max(0, Math.min(1000, Math.min(x1, x2)));
+  const top = Math.max(0, Math.min(1000, Math.min(y1, y2)));
+  const right = Math.min(1000, Math.max(x1, x2));
+  const bottom = Math.min(1000, Math.max(y1, y2));
+  // too small / degenerate to be an illustration region
+  if (right - left < 15 || bottom - top < 15) return undefined;
+  return [Math.round(left), Math.round(top), Math.round(right), Math.round(bottom)];
+}
+
 function sanitize(cards: GenCard[]): GenCard[] {
   return cards
     .filter((c) => c && typeof c.korean === "string" && c.korean.trim())
@@ -97,11 +130,8 @@ function sanitize(cards: GenCard[]): GenCard[] {
       example_ko: typeof c.example_ko === "string" ? c.example_ko.trim() : undefined,
       example_fa: typeof c.example_fa === "string" ? c.example_fa.trim() : undefined,
       emoji: typeof c.emoji === "string" && c.emoji.trim() ? [...c.emoji.trim()][0] : undefined,
+      bbox: cleanBbox(c.bbox),
     }));
-}
-
-function langOf(raw: unknown): PackLang {
-  return raw === "zh" || raw === "en" ? raw : "ko";
 }
 
 export async function POST(req: NextRequest) {
@@ -113,7 +143,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: { mode?: string; text?: string; image?: string; lang?: string };
+  let body: { mode?: string; text?: string; image?: string; lang?: string; langName?: string };
   try {
     body = await req.json();
   } catch {
@@ -121,8 +151,10 @@ export async function POST(req: NextRequest) {
   }
 
   const mode = body.mode === "image" ? "image" : "text";
-  const lang = langOf(body.lang);
-  const prompt = systemPrompt(lang);
+  const lang = typeof body.lang === "string" && body.lang.trim() ? body.lang.trim() : "ko";
+  const langLabel =
+    (body.langName ?? "").replace(/\p{Extended_Pictographic}/gu, "").trim() || lang.toUpperCase();
+  const prompt = systemPrompt(specFor(lang, body.langName));
 
   try {
     let raw: string | undefined;
@@ -142,9 +174,13 @@ export async function POST(req: NextRequest) {
                 text:
                   prompt +
                   "\n\nInput: an image (photo of flashcards, a textbook page, or a word list). " +
-                  `Extract ALL vocabulary entries visible in the image — the words are expected to be in the target language (${lang.toUpperCase()}); ` +
+                  `Extract ALL vocabulary entries visible in the image — the words are expected to be in the target language (${langLabel}); ` +
                   "take the meanings and example sentences shown, and fill in any missing fields yourself. " +
-                  "For EVERY extracted word you MUST fill roman, english, persian, example_ko, example_fa and emoji, even when they are not visible in the image.",
+                  "For EVERY extracted word you MUST fill roman, english, persian, example_ko, example_fa and emoji, even when they are not visible in the image.\n" +
+                  'ADDITIONAL TASK — pictures: for every card also return "bbox": [x1, y1, x2, y2], four integers from 0 to 1000, ' +
+                  "the bounding box of the illustration/picture region that belongs to this word in the provided image " +
+                  "(normalized to the image width and height, origin at the top-left). " +
+                  'If the word has no picture in the image, set "bbox": null.',
               },
               { type: "image_url", image_url: { url: image } },
             ],

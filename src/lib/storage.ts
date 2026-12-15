@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_SETTINGS, type Card, type CustomDeck, type PackLang, type QuizRecord, type CardProgress, type Settings } from "./types";
+import { DEFAULT_SETTINGS, type Card, type CustomDeck, type PackLang, type QuizRecord, type CardProgress, type Settings, type UserLang } from "./types";
 import { scheduleCloudPush } from "./sync";
 
 const K = {
@@ -10,6 +10,7 @@ const K = {
   activity: "kv:activity:v1",
   settings: "kv:settings:v1",
   contentLang: "kv:contentlang:v1",
+  langs: "kv:langs:v1",
 };
 
 function loadJSON<T>(key: string, fallback: T): T {
@@ -136,13 +137,50 @@ export function saveSettings(s: Settings) {
   saveJSON(K.settings, s);
 }
 
-/* ---------------- content language (ko / zh / en) ---------------- */
+/* ---------------- content language (built-in packs + user-added languages) ---------------- */
+
+export function getCustomLangs(): UserLang[] {
+  return loadJSON<UserLang[]>(K.langs, []);
+}
+
+function saveCustomLangs(list: UserLang[]) {
+  saveJSON(K.langs, list);
+}
+
+function extractEmoji(s: string): string {
+  const m = s.match(/\p{Extended_Pictographic}/u);
+  return m ? m[0] : "🌐";
+}
+
+/** Add a user language; the label may contain an emoji which becomes the flag chip. */
+export function addCustomLang(label: string): UserLang | null {
+  const clean = label.trim();
+  if (!clean) return null;
+  const lang: UserLang = {
+    code: `x${Date.now().toString(36)}${Math.floor(Math.random() * 36).toString(36)}`,
+    label: clean,
+    flag: extractEmoji(clean),
+  };
+  saveCustomLangs([...getCustomLangs(), lang]);
+  return lang;
+}
+
+/** All selectable content languages: built-ins first, then user-added ones. */
+export function allContentLangs(): { code: PackLang; label: string; flag: string }[] {
+  const builtin = [
+    { code: "ko", label: "کره‌ای", flag: "🇰🇷" },
+    { code: "zh", label: "چینی", flag: "🇨🇳" },
+    { code: "en", label: "انگلیسی", flag: "🇬🇧" },
+  ];
+  return [...builtin, ...getCustomLangs()];
+}
 
 export function getContentLang(): PackLang {
   if (typeof window === "undefined") return "ko";
   try {
     const raw = window.localStorage.getItem(K.contentLang);
-    return raw === "zh" || raw === "en" ? raw : "ko";
+    const known = raw === "ko" || raw === "zh" || raw === "en" || getCustomLangs().some((l) => l.code === raw);
+    return known && raw ? raw : "ko";
   } catch {
     return "ko";
   }

@@ -2,8 +2,8 @@
 
 import type { PackLang } from "./types";
 
-const LANG_TAG: Record<PackLang, string> = { ko: "ko-KR", zh: "zh-CN", en: "en-US" };
-const NAME_HINT: Record<PackLang, string> = { ko: "korean", zh: "chinese", en: "english" };
+const LANG_TAG: Record<string, string> = { ko: "ko-KR", zh: "zh-CN", en: "en-US" };
+const NAME_HINT: Record<string, string> = { ko: "korean", zh: "chinese", en: "english" };
 
 let voices: SpeechSynthesisVoice[] = [];
 let supported =
@@ -23,9 +23,10 @@ function norm(lang: string): string {
   return lang.toLowerCase().replace("_", "-");
 }
 
-function pickVoice(lang: PackLang): SpeechSynthesisVoice | null {
+function pickVoice(lang: string): SpeechSynthesisVoice | null {
   if (!voices.length) refresh();
   const full = LANG_TAG[lang];
+  if (!full) return null; // custom language — no voice hint, the browser default is used
   const base = full.slice(0, 2);
   return (
     voices.find((v) => norm(v.lang ?? "").startsWith(full.toLowerCase())) ??
@@ -35,13 +36,14 @@ function pickVoice(lang: PackLang): SpeechSynthesisVoice | null {
   );
 }
 
-/** Play TTS in the given pack language; returns false when unsupported. */
+/** Play TTS in the given content language; returns false when unsupported. */
 export function speak(text: string, rate = 1, lang: PackLang = "ko"): boolean {
   if (!supported || !text) return false;
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = LANG_TAG[lang];
+    const tag = LANG_TAG[lang];
+    if (tag) u.lang = tag;
     const v = pickVoice(lang);
     if (v) u.voice = v;
     u.rate = rate;

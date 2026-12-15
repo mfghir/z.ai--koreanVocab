@@ -16,7 +16,7 @@
  */
 
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, PROGRESS_TABLE, USER_KEY } from "./supabase";
-import type { CardProgress, CustomDeck, QuizRecord, Settings } from "./types";
+import type { CardProgress, CustomDeck, QuizRecord, Settings, UserLang } from "./types";
 
 const TOLERANCE_MS = 2000;
 
@@ -26,6 +26,7 @@ const K = {
   decks: "kv:decks:v1",
   activity: "kv:activity:v1",
   settings: "kv:settings:v1",
+  langs: "kv:langs:v1",
   sync: "kv:sync:v1",
 };
 
@@ -40,6 +41,7 @@ interface CloudData {
   decks?: CustomDeck[];
   activity?: Record<string, number>;
   settings?: Settings | null;
+  langs?: UserLang[];
 }
 
 interface CloudRow {
@@ -95,6 +97,7 @@ function readSnapshot(): CloudData {
     decks: load<CustomDeck[]>(K.decks, []),
     activity: load<Record<string, number>>(K.activity, {}),
     settings: load<Settings | null>(K.settings, null),
+    langs: load<UserLang[]>(K.langs, []),
   };
 }
 
@@ -150,6 +153,14 @@ function mergeActivity(
   return out;
 }
 
+function mergeLangs(a: UserLang[], b: UserLang[]): UserLang[] {
+  const out = [...a];
+  for (const l of b) {
+    if (!out.some((x) => x.code === l.code)) out.push(l);
+  }
+  return out;
+}
+
 interface MergeResult {
   merged: CloudData;
   localChanged: boolean;
@@ -157,6 +168,7 @@ interface MergeResult {
 }
 
 function mergeSnapshots(local: CloudData, remote: CloudData, remoteNewer: boolean): MergeResult {
+  const langs = mergeLangs(local.langs ?? [], remote.langs ?? []);
   const merged: CloudData = {
     progress: mergeProgress(local.progress ?? {}, remote.progress ?? {}),
     quiz: mergeQuiz(local.quiz ?? [], remote.quiz ?? []),
@@ -165,6 +177,7 @@ function mergeSnapshots(local: CloudData, remote: CloudData, remoteNewer: boolea
     settings: remoteNewer
       ? remote.settings ?? local.settings ?? null
       : local.settings ?? remote.settings ?? null,
+    langs,
   };
   return {
     merged,
@@ -173,13 +186,15 @@ function mergeSnapshots(local: CloudData, remote: CloudData, remoteNewer: boolea
       !jsonEq(merged.quiz, local.quiz) ||
       !jsonEq(merged.decks, local.decks) ||
       !jsonEq(merged.activity, local.activity) ||
-      !jsonEq(merged.settings, local.settings),
+      !jsonEq(merged.settings, local.settings) ||
+      !jsonEq(merged.langs, local.langs ?? []),
     remoteChanged:
       !jsonEq(merged.progress, remote.progress) ||
       !jsonEq(merged.quiz, remote.quiz) ||
       !jsonEq(merged.decks, remote.decks) ||
       !jsonEq(merged.activity, remote.activity) ||
-      !jsonEq(merged.settings, remote.settings),
+      !jsonEq(merged.settings, remote.settings) ||
+      !jsonEq(merged.langs, remote.langs ?? []),
   };
 }
 
@@ -189,6 +204,7 @@ function writeSnapshot(d: CloudData, mirrorAt: string) {
   if (d.decks) store(K.decks, d.decks);
   if (d.activity) store(K.activity, d.activity);
   if (d.settings != null) store(K.settings, d.settings);
+  store(K.langs, d.langs ?? []);
   store(K.sync, { pushedAt: mirrorAt } satisfies SyncMirror);
 }
 

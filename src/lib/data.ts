@@ -92,9 +92,7 @@ export function customDecks(): Deck[] {
 /** Custom (AI) decks of one content language (legacy decks without lang count as "ko"). */
 export function customDecksFor(lang: PackLang): Deck[] {
   return customDecks().filter((d) => (d.lang ?? "ko") === lang);
-}
-
-export function allDecks(): Deck[] {
+}export function allDecks(): Deck[] {
   return [...dayDecks, ...customDecks()];
 }
 
@@ -107,7 +105,7 @@ export function deckById(id: string): Deck | undefined {
 export function deckLangOf(deckId: string): PackLang {
   if (deckId.startsWith("zh:")) return "zh";
   if (deckId.startsWith("en:")) return "en";
-  if (deckId.startsWith("smart:")) return (id_or_ko(deckId.slice(6)));
+  if (deckId.startsWith("smart:")) return id_or_ko(deckId.slice(6));
   if (deckId.startsWith("custom:")) {
     const d = getDecks().find((x) => x.id === deckId.slice(7));
     return d?.lang ?? "ko";
@@ -116,7 +114,7 @@ export function deckLangOf(deckId: string): PackLang {
 }
 
 function id_or_ko(s: string): PackLang {
-  return s === "zh" || s === "en" ? s : "ko";
+  return s || "ko";
 }
 
 export function cardsForDeck(deckId: string): Card[] {

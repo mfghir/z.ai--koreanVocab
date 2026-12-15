@@ -1,5 +1,6 @@
-/** Built-in content pack languages */
-export type PackLang = "ko" | "zh" | "en";
+/** Content-language code. The built-in packs are "ko" | "zh" | "en"; user-added
+ *  languages (e.g. French via the in-app picker) use generated codes like "xabc123". */
+export type PackLang = string;
 
 export interface VocabEntry {
   id: number;
@@ -92,6 +93,14 @@ export interface Settings {
   autoSpeak: boolean;
   rate: number;
   showRoman: boolean;
+}
+
+/** A user-added content language (custom codes like "xabc123"; built-ins are never stored). */
+export interface UserLang {
+  code: string;
+  label: string;
+  /** emoji used as the flag chip in the UI */
+  flag: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = { autoSpeak: false, rate: 1, showRoman: true };

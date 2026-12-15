@@ -26,9 +26,9 @@ export async function POST(req: NextRequest) {
   }
 
   const prompt =
-    `Flat cute minimal vector illustration for the Korean vocabulary word "${korean}"` +
+    `Cute simple watercolor storybook illustration of "${korean}"` +
     (english ? ` (meaning: ${english})` : "") +
-    `. Soft pastel colors, single centered subject, clean light background, no text, no letters, no watermark. Style: friendly educational flashcard art.`;
+    `. Soft pastel colors, gentle watercolor texture, one single centered object, clean white background, children's picture-book flashcard style, friendly and warm, no text, no letters, no watermark.`;
 
   try {
     const res = await zai.images.generations.create({ prompt, size: "1024x1024" });
@@ -39,16 +39,8 @@ export async function POST(req: NextRequest) {
     // Z.ai image gen is paid (≈$0.015/image) and can be overloaded — try the free
     // Pollinations endpoint next (no key needed; ~1 image / 45 s per network).
     try {
-      const seed = Math.floor(Math.random() * 1_000_000);
-      const pRes = await fetch(
-        `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${seed}`,
-        { signal: AbortSignal.timeout(110_000) }
-      );
-      const ct = pRes.headers.get("content-type") ?? "";
-      if (pRes.ok && ct.startsWith("image/")) {
-        const b64 = Buffer.from(await pRes.arrayBuffer()).toString("base64");
-        return NextResponse.json({ image: b64 });
-      }
+      const img = await pollinationsImage(prompt);
+      if (img) return NextResponse.json({ image: img });
     } catch {
       /* fall through to the Z.ai error handling below */
     }
@@ -64,4 +56,28 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ error: msg }, { status: 502 });
   }
+}
+
+/** Free Pollinations image generation (no key). Honors the "1 image / 45 s per
+ *  network" free-tier limit by waiting once when the endpoint answers with a
+ *  retry-after hint. Returns null when no image could be produced. */
+async function pollinationsImage(prompt: string): Promise<string | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await fetch(
+      `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1_000_000)}`,
+      { signal: AbortSignal.timeout(110_000) }
+    );
+    const ct = res.headers.get("content-type") ?? "";
+    if (res.ok && ct.startsWith("image/")) {
+      return Buffer.from(await res.arrayBuffer()).toString("base64");
+    }
+    if (attempt === 0) {
+      // free limit reached — parse "Retry after Ns" and wait (bounded)
+      const body = (await res.text()).slice(0, 500);
+      const m = /retry after (\d+)/i.exec(body);
+      const wait = Math.min(50, Math.max(3, m ? Number(m[1]) + 2 : 45));
+      await new Promise((r) => setTimeout(r, wait * 1000));
+    }
+  }
+  return null;
 }

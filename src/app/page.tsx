@@ -5,8 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import ProgressRing from "@/components/ProgressRing";
 import { useI18n } from "@/components/I18nProvider";
 import { allDecks, smartDeck, smartPool } from "@/lib/data";
-import { CONTENT_LANGS, deckDisplayName } from "@/lib/i18n";
-import { getActivityDays, getContentLang, getProgress, getQuizHistory, getStreak, saveContentLang } from "@/lib/storage";
+import { deckDisplayName } from "@/lib/i18n";
+import { allContentLangs, addCustomLang, getActivityDays, getContentLang, getProgress, getQuizHistory, getStreak, saveContentLang } from "@/lib/storage";
 import type { Deck, PackLang, QuizRecord } from "@/lib/types";
 
 interface Stats {
@@ -60,9 +60,11 @@ export default function HomePage() {
   const { t, num } = useI18n();
   const [stats, setStats] = useState<Stats | null>(null);
   const [cl, setCl] = useState<PackLang>("ko");
+  const [langs, setLangs] = useState<{ code: PackLang; label: string; flag: string }[]>([]);
 
   useEffect(() => {
     setCl(getContentLang());
+    setLangs(allContentLangs());
   }, []);
 
   // recompute stats whenever the selected language changes
@@ -108,8 +110,36 @@ export default function HomePage() {
     saveContentLang(lang);
   }
 
+  function onLangSelect(code: string) {
+    if (code !== "__add") {
+      pick(code);
+      return;
+    }
+    const name = window.prompt(t("home.newLangPrompt") ?? "") ?? "";
+    const created = name.trim() ? addCustomLang(name.trim()) : null;
+    setLangs(allContentLangs());
+    if (created) pick(created.code);
+  }
+
   return (
     <div className="flex flex-col gap-6">
+      {/* content language — compact select in the corner */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-bold text-slate-500">{t("home.contentLang")}</span>
+        <select
+          value={cl}
+          onChange={(e) => onLangSelect(e.target.value)}
+          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm outline-none focus:border-indigo-400"
+        >
+          {langs.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.flag} {l.label}
+            </option>
+          ))}
+          <option value="__add">{t("home.langAdd")}</option>
+        </select>
+      </div>
+
       {/* hero */}
       <section className="rise relative overflow-hidden rounded-3xl bg-gradient-to-bl from-indigo-600 via-indigo-500 to-violet-600 p-6 text-white shadow-lg shadow-indigo-200">
         <div className="absolute -left-8 -top-10 h-40 w-40 rounded-full bg-white/10" />
@@ -134,33 +164,6 @@ export default function HomePage() {
               {stats ? t("home.days", { n: num(stats.streak) }) : "—"}
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* language picker — list */}
-      <section className="rounded-3xl bg-white p-4 shadow-sm">
-        <h2 className="text-sm font-extrabold text-slate-700">{t("home.pickLang")}</h2>
-        <div className="mt-3 flex flex-col gap-2">
-          {CONTENT_LANGS.map(({ code, labelKey }) => {
-            const active = cl === code;
-            const n = smartPool(code).length;
-            return (
-              <button
-                key={code}
-                onClick={() => pick(code)}
-                className={`flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-extrabold transition ${
-                  active
-                    ? "bg-gradient-to-l from-indigo-600 to-violet-600 text-white shadow shadow-indigo-200"
-                    : "bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:ring-indigo-300"
-                }`}
-              >
-                <span>{t(labelKey)}</span>
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${active ? "bg-white/20" : "bg-slate-200 text-slate-500"}`}>
-                  {t("home.langWords", { n: num(n) })}
-                </span>
-              </button>
-            );
-          })}
         </div>
       </section>
 

@@ -21,6 +21,7 @@ const fa = {
   "nav.quiz": "آزمون",
   "nav.progress": "پیشرفت",
   "nav.ai": "هوشمند",
+  "nav.cards": "کارت‌ها",
 
   "card.counter": "کارت {n} از {total}",
   "card.pronounce": "تلفظ",
@@ -152,6 +153,30 @@ const fa = {
   "ai.offlineNote": "مرور و آزمون دسته‌ها آفلاین کار می‌کند؛ فقط «ساخت» و «تصویر هوشمند» به اینترنت نیاز دارند.",
   "ai.noWords": "هیچ لغتی پیدا نشد؛ ورودی را کامل‌تر کن.",
   "ai.errorGeneric": "خطای نامشخص",
+  "ai.deleteCard": "حذف این کارت",
+
+  "cards.title": "کارت‌های من 🗂",
+  "cards.subtitle": "همهٔ دسته‌های ساخته‌شده‌ات — ببین، ویرایش کن، حذف کن.",
+  "cards.empty": "هنوز دسته‌ای نداری — با هوش مصنوعی بساز.",
+  "cards.cardsUnit": "{n} کارت",
+  "cards.edit": "ویرایش",
+  "cards.delete": "حذف",
+  "cards.deleteCardQ": "این کارت حذف شود؟",
+  "cards.deleteDeckQ": "کل دسته با همهٔ کارت‌هایش حذف شود؟",
+  "cards.save": "ذخیره",
+  "cards.cancel": "انصراف",
+  "cards.saved": "ذخیره شد ✓",
+  "cards.wordPh": "کلمه",
+  "cards.romanPh": "تلفظ / رومنویزیشن",
+  "cards.meaningPh": "معنی فارسی",
+  "cards.examplePh": "جملهٔ نمونه",
+  "cards.exampleFaPh": "ترجمهٔ فارسی جمله",
+  "cards.emojiPh": "ایموجی",
+
+  "home.contentLang": "زبان یادگیری",
+  "home.langAdd": "➕ زبان جدید",
+  "home.newLangPrompt": "نام زبان جدید را بنویس (می‌توانی پرچم هم اضافه کنی، مثل: فرانسوی 🇫🇷):",
+  "home.newLangAdded": "زبان «{name}» اضافه شد ✓",
 };
 
 export type TKey = keyof typeof fa;
@@ -164,6 +189,7 @@ const en: Record<TKey, string> = {
   "nav.quiz": "Quiz",
   "nav.progress": "Progress",
   "nav.ai": "Create",
+  "nav.cards": "Cards",
 
   "card.counter": "Card {n} of {total}",
   "card.pronounce": "Listen",
@@ -295,6 +321,30 @@ const en: Record<TKey, string> = {
   "ai.offlineNote": "Reviewing and quizzing decks works offline; only generating cards and smart images need internet.",
   "ai.noWords": "No words found — make the input more complete.",
   "ai.errorGeneric": "Unknown error",
+  "ai.deleteCard": "Remove this card",
+
+  "cards.title": "My cards 🗂",
+  "cards.subtitle": "Every deck you've created — view, edit or delete cards.",
+  "cards.empty": "No decks yet — create some with the AI.",
+  "cards.cardsUnit": "{n} cards",
+  "cards.edit": "Edit",
+  "cards.delete": "Delete",
+  "cards.deleteCardQ": "Delete this card?",
+  "cards.deleteDeckQ": "Delete the whole deck with all its cards?",
+  "cards.save": "Save",
+  "cards.cancel": "Cancel",
+  "cards.saved": "Saved ✓",
+  "cards.wordPh": "Word",
+  "cards.romanPh": "Romanization / pronunciation",
+  "cards.meaningPh": "Persian meaning",
+  "cards.examplePh": "Example sentence",
+  "cards.exampleFaPh": "Persian translation of the sentence",
+  "cards.emojiPh": "Emoji",
+
+  "home.contentLang": "Learning language",
+  "home.langAdd": "➕ New language",
+  "home.newLangPrompt": "Type the name of the new language (a flag emoji works too, e.g. Français 🇫🇷):",
+  "home.newLangAdded": "Language “{name}” added ✓",
 };
 
 const zh: Record<TKey, string> = {
@@ -305,6 +355,7 @@ const zh: Record<TKey, string> = {
   "nav.quiz": "测验",
   "nav.progress": "进度",
   "nav.ai": "创建",
+  "nav.cards": "卡组",
 
   "card.counter": "第 {n} / {total} 张",
   "card.pronounce": "发音",
@@ -436,6 +487,30 @@ const zh: Record<TKey, string> = {
   "ai.offlineNote": "复习和测验可离线使用；只有“生成”和“智能图片”需要联网。",
   "ai.noWords": "没有找到单词 — 请完善输入内容。",
   "ai.errorGeneric": "未知错误",
+  "ai.deleteCard": "删除此卡",
+
+  "cards.title": "我的卡组 🗂",
+  "cards.subtitle": "查看、编辑或删除你创建的所有卡片。",
+  "cards.empty": "还没有卡组——用 AI 创建吧。",
+  "cards.cardsUnit": "{n} 张卡",
+  "cards.edit": "编辑",
+  "cards.delete": "删除",
+  "cards.deleteCardQ": "删除这张卡片？",
+  "cards.deleteDeckQ": "删除整个卡组和其中所有卡片？",
+  "cards.save": "保存",
+  "cards.cancel": "取消",
+  "cards.saved": "已保存 ✓",
+  "cards.wordPh": "单词",
+  "cards.romanPh": "发音 / 罗马字",
+  "cards.meaningPh": "波斯语意思",
+  "cards.examplePh": "例句",
+  "cards.exampleFaPh": "例句的波斯语翻译",
+  "cards.emojiPh": "表情符号",
+
+  "home.contentLang": "学习语言",
+  "home.langAdd": "➕ 新语言",
+  "home.newLangPrompt": "输入新语言的名称（可带旗帜，例如：法语 🇫🇷）：",
+  "home.newLangAdded": "已添加语言「{name}」✓",
 };
 
 const ko: Record<TKey, string> = {
@@ -446,6 +521,7 @@ const ko: Record<TKey, string> = {
   "nav.quiz": "퀴즈",
   "nav.progress": "진도",
   "nav.ai": "만들기",
+  "nav.cards": "카드",
 
   "card.counter": "카드 {n}/{total}",
   "card.pronounce": "발음",
@@ -577,6 +653,30 @@ const ko: Record<TKey, string> = {
   "ai.offlineNote": "덱 복습과 퀴즈는 오프라인으로 작동하며, 생성과 그림 만들기만 인터넷이 필요합니다.",
   "ai.noWords": "단어를 찾지 못했어요 — 입력을 더 완전하게 해 주세요.",
   "ai.errorGeneric": "알 수 없는 오류",
+  "ai.deleteCard": "이 카드 삭제",
+
+  "cards.title": "내 카드 모음 🗂",
+  "cards.subtitle": "만든 모든 덱을 보고, 편집하고, 삭제할 수 있어요.",
+  "cards.empty": "아직 덱이 없어요 — AI로 만들어 보세요.",
+  "cards.cardsUnit": "카드 {n}장",
+  "cards.edit": "편집",
+  "cards.delete": "삭제",
+  "cards.deleteCardQ": "이 카드를 삭제할까요?",
+  "cards.deleteDeckQ": "덱과 그 안의 모든 카드를 삭제할까요?",
+  "cards.save": "저장",
+  "cards.cancel": "취소",
+  "cards.saved": "저장됐어요 ✓",
+  "cards.wordPh": "단어",
+  "cards.romanPh": "발음 / 로마자",
+  "cards.meaningPh": "페르시아어 뜻",
+  "cards.examplePh": "예문",
+  "cards.exampleFaPh": "예문의 페르시아어 번역",
+  "cards.emojiPh": "이모지",
+
+  "home.contentLang": "학습 언어",
+  "home.langAdd": "➕ 새 언어",
+  "home.newLangPrompt": "새 언어 이름을 입력하세요 (깃발 이모지도 가능, 예: 프랑스어 🇫🇷):",
+  "home.newLangAdded": "「{name}」언어가 추가됐어요 ✓",
 };
 
 export const translations: Record<UiLang, Record<TKey, string>> = { fa, en, zh, ko };
@@ -629,9 +729,12 @@ export function meaningOf(
   return { primary: c.english ?? c.persian, secondary: c.english ? c.persian : undefined };
 }
 
-/** Flag emoji for a content language. */
+/** Flag emoji for a content language (built-ins + user-added languages). */
 export function langFlag(lang: PackLang): string {
-  return lang === "zh" ? " 🇨🇳" : lang === "en" ? " 🇬🇧" : " 🇰🇷";
+  if (lang === "zh") return " 🇨🇳";
+  if (lang === "en") return " 🇬🇧";
+  if (lang === "ko") return " 🇰🇷";
+  return " 🌐";
 }
 
 /** The three built-in content packs, in menu order. */

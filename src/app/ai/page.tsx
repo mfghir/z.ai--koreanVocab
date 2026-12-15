@@ -3,9 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/I18nProvider";
-import { CONTENT_LANGS } from "@/lib/i18n";
-import { deleteDeck, getDecks, getContentLang, saveDeck } from "@/lib/storage";
-import { fileToResizedDataUrl, shrinkDataUrl } from "@/lib/media";
+import { addCustomLang, allContentLangs, deleteDeck, getDecks, getContentLang, saveDeck } from "@/lib/storage";
+import { cropDataUrl, fileToResizedDataUrl, shrinkDataUrl } from "@/lib/media";
 import type { CustomDeck, PackLang } from "@/lib/types";
 
 interface DraftCard {
@@ -18,10 +17,8 @@ interface DraftCard {
   emoji?: string;
   img?: string;
   illustrating?: boolean;
-}
-
-function langEmoji(lang: PackLang): string {
-  return lang === "zh" ? "🇨🇳" : lang === "en" ? "🇬🇧" : "🇰🇷";
+  /** [x1,y1,x2,y2] 0–1000 — picture region of this word inside the uploaded sheet photo */
+  bbox?: number[] | null;
 }
 
 const EXAMPLE_TEXT = `예:
@@ -45,12 +42,19 @@ export default function AiPage() {
   const [deckLang, setDeckLang] = useState<PackLang>("ko");
   const [saveTarget, setSaveTarget] = useState(""); // "" = create a new deck
   const [decks, setDecks] = useState<CustomDeck[]>([]);
+  const [langs, setLangs] = useState<{ code: PackLang; label: string; flag: string }[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setDecks(getDecks());
     setDeckLang(getContentLang());
+    setLangs(allContentLangs());
   }, []);
+
+  function langLabel(code: PackLang): string {
+    const l = langs.find((x) => x.code === code);
+    return l ? `${l.flag} ${l.label}` : code;
+  }
 
   async function pickImage(f: File) {
     setError(null);
@@ -84,15 +88,48 @@ export default function AiPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** Content-language select in the corner: built-ins + user languages + "add language". */
+  function LangSelect({ value, onChange }: { value: PackLang; onChange: (code: PackLang) => void }) {
+    return (
+      <select
+        value={value}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v !== "__add") {
+            onChange(v);
+            return;
+          }
+          const name = window.prompt(t("home.newLangPrompt") ?? "") ?? "";
+          const lang = name.trim() ? addCustomLang(name.trim()) : null;
+          setLangs(allContentLangs());
+          if (lang) {
+            onChange(lang.code);
+            setStatus(t("home.newLangAdded", { name: lang.label }));
+          }
+        }}
+        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm outline-none focus:border-indigo-400"
+      >
+        {langs.map((l) => (
+          <option key={l.code} value={l.code}>
+            {l.flag} {l.label}
+          </option>
+        ))}
+        <option value="__add">{t("home.langAdd")}</option>
+      </select>
+    );
+  }
+
   async function generate() {
     setBusy(true);
     setError(null);
     setDrafts(null);
+    const sourceImage = tab === "image" ? image : null;
     try {
+      const langName = langs.find((l) => l.code === deckLang)?.label;
       const body =
         tab === "text"
-          ? { mode: "text", text, lang: deckLang }
-          : { mode: "image", image, lang: deckLang };
+          ? { mode: "text", text, lang: deckLang, langName }
+          : { mode: "image", image, lang: deckLang, langName };
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -102,11 +139,21 @@ export default function AiPage() {
       if (!res.ok) throw new Error(data.error ?? t("ai.errorGeneric"));
       const cards: DraftCard[] = (data.cards ?? []).map((c: DraftCard) => ({
         ...c,
-        emoji: c.emoji || langEmoji(deckLang),
+        emoji: c.emoji || langs.find((l) => l.code === deckLang)?.flag || "🌍",
       }));
       if (!cards.length) throw new Error(t("ai.noWords"));
       setDrafts(cards);
       setStatus(t("ai.generated", { n: num(cards.length) }));
+
+      // photo of an illustrated sheet → crop each word's picture out of the uploaded photo
+      if (sourceImage) {
+        for (let i = 0; i < cards.length; i++) {
+          const bbox = cards[i].bbox;
+          if (!bbox) continue;
+          const cropped = await cropDataUrl(sourceImage, bbox, 320, 0.82);
+          if (cropped) setDrafts((ds) => (ds ? ds.map((c, j) => (j === i ? { ...c, img: cropped } : c)) : ds));
+        }
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : t("ai.errorGeneric"));
     } finally {
@@ -116,6 +163,10 @@ export default function AiPage() {
 
   function patch(i: number, field: keyof DraftCard, value: string) {
     setDrafts((ds) => (ds ? ds.map((c, j) => (j === i ? { ...c, [field]: value } : c)) : ds));
+  }
+
+  function removeDraft(i: number) {
+    setDrafts((ds) => (ds ? ds.filter((_, j) => j !== i) : ds));
   }
 
   async function illustrate(i: number) {
@@ -152,7 +203,7 @@ export default function AiPage() {
 
   function save() {
     if (!drafts?.length) return;
-    const cards = drafts.map(({ illustrating, ...c }) => c);
+    const cards = drafts.map(({ illustrating, bbox, ...c }) => c);
     const existing = getDecks().find((d) => d.id === saveTarget);
     if (existing) {
       // append the new cards to the existing deck of this language
@@ -175,11 +226,6 @@ export default function AiPage() {
     setSaveTarget("");
   }
 
-  function pickLang(code: PackLang) {
-    setDeckLang(code);
-    setSaveTarget("");
-  }
-
   function removeDeck(id: string) {
     deleteDeck(id);
     setDecks(getDecks());
@@ -187,9 +233,14 @@ export default function AiPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header>
-        <h1 className="text-xl font-extrabold text-slate-800">{t("ai.title")}</h1>
-        <p className="mt-1 text-xs leading-5 text-slate-400">{t("ai.subtitle")}</p>
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-extrabold text-slate-800">{t("ai.title")}</h1>
+          <p className="mt-1 text-xs leading-5 text-slate-400">{t("ai.subtitle")}</p>
+        </div>
+        <div className="shrink-0 pt-1">
+          <LangSelect value={deckLang} onChange={(code) => { setDeckLang(code); setSaveTarget(""); }} />
+        </div>
       </header>
 
       {/* tabs */}
@@ -249,25 +300,9 @@ export default function AiPage() {
         </div>
       )}
 
-      {/* target language — words from the text/image below are added to THIS language */}
-      <section className="rounded-2xl bg-white p-4 shadow-sm">
-        <p className="mb-2 text-sm font-bold text-slate-700">{t("ai.langLabel")}</p>
-        <div className="flex flex-wrap gap-2">
-          {CONTENT_LANGS.map(({ code, labelKey }) => (
-            <button
-              key={code}
-              onClick={() => pickLang(code)}
-              className={`rounded-full px-3.5 py-2 text-xs font-bold transition ${
-                deckLang === code
-                  ? "bg-indigo-600 text-white shadow shadow-indigo-200"
-                  : "bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:ring-indigo-300"
-              }`}
-            >
-              {t(labelKey)}
-            </button>
-          ))}
-        </div>
-      </section>
+      <p className="text-center text-[11px] text-slate-400">
+        {t("ai.langLabel")}: <span className="font-extrabold text-indigo-600">{langLabel(deckLang)}</span>
+      </p>
 
       <button
         onClick={generate}
@@ -309,10 +344,6 @@ export default function AiPage() {
             placeholder={t("ai.deckNamePh")}
           />
           {/* save target: append to an existing deck of this language, or create a new one */}
-          <label className="flex items-center gap-2 text-xs text-slate-500">
-            <span className="shrink-0 font-bold">{t("ai.langLabel")}:</span>
-            <span className="font-extrabold text-indigo-600">{t(CONTENT_LANGS.find((l) => l.code === deckLang)?.labelKey ?? "home.langKo")}</span>
-          </label>
           <select
             value={saveTarget}
             onChange={(e) => setSaveTarget(e.target.value)}
@@ -352,6 +383,13 @@ export default function AiPage() {
                     className="shrink-0 rounded-full bg-violet-100 px-2.5 py-1.5 text-xs transition active:scale-95 disabled:opacity-40"
                   >
                     {c.illustrating ? "…" : "🎨"}
+                  </button>
+                  <button
+                    onClick={() => removeDraft(i)}
+                    title={t("ai.deleteCard")}
+                    className="shrink-0 rounded-full bg-rose-100 px-2.5 py-1.5 text-xs font-bold text-rose-500 transition active:scale-95"
+                  >
+                    ✕
                   </button>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2">
