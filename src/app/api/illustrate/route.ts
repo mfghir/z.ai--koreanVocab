@@ -1,15 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import ZAI from "z-ai-web-dev-sdk";
+import { getZAI } from "@/lib/zai";
 
 export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
-  let zai;
-  try {
-    zai = await ZAI.create();
-  } catch {
+  const zai = await getZAI();
+  if (!zai) {
     return NextResponse.json(
-      { error: "سرویس هوش مصنوعی در دسترس نیست (پیکربندی SDK را بررسی کنید)" },
+      { error: "سرویس هوش مصنوعی پیکربندی نشده است — متغیرهای ZAI_BASE_URL و ZAI_API_KEY را در تنظیمات هاست تنظیم کنید" },
       { status: 503 }
     );
   }

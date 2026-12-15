@@ -1,13 +1,24 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import ProgressRing from "@/components/ProgressRing";
 import { useI18n } from "@/components/I18nProvider";
-import { allDecks, builtInCards } from "@/lib/data";
-import { deckDisplayName, localeOf, UI_LANGS } from "@/lib/i18n";
+import { allDecks, smartPool } from "@/lib/data";
+import { CONTENT_LANGS, deckDisplayName, localeOf, UI_LANGS } from "@/lib/i18n";
 import { getProgress, getQuizHistory, getStreak, getActivityDays, resetAll } from "@/lib/storage";
 import type { UiLang } from "@/lib/i18n";
+import type { PackLang } from "@/lib/types";
 import type { CardProgress, QuizRecord } from "@/lib/types";
+
+interface LangStats {
+  total: number;
+  known: number;
+  seen: number;
+  accuracy: number | null;
+  /** per-deck known counts for this language, in deck order */
+  perDeck: Record<string, { known: number; total: number }>;
+}
 
 export default function ProgressPage() {
   const { t, num, lang, setLang } = useI18n();
@@ -17,8 +28,6 @@ export default function ProgressPage() {
   const [activeDays, setActiveDays] = useState(0);
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const decks = useMemo(() => allDecks(), []);
-
   useEffect(() => {
     setProgress(getProgress());
     setHistory(getQuizHistory());
@@ -26,15 +35,49 @@ export default function ProgressPage() {
     setActiveDays(getActivityDays());
   }, []);
 
-  const known = builtInCards.filter((c) => progress[c.key]?.k).length;
-  const total = builtInCards.length;
-  const seen = Object.values(progress).filter((p) => p.s > 0).length;
-  const c = Object.values(progress).reduce((a, p) => a + p.c, 0);
-  const w = Object.values(progress).reduce((a, p) => a + p.w, 0);
-  const accuracy = c + w > 0 ? Math.round((c / (c + w)) * 100) : null;
+  // one independent chart per content language
+  const perLang = useMemo(() => {
+    const out = {} as Record<PackLang, LangStats>;
+    for (const { code } of CONTENT_LANGS) {
+      const pool = smartPool(code);
+      let known = 0;
+      let seen = 0;
+      let c = 0;
+      let w = 0;
+      const perDeck: LangStats["perDeck"] = {};
+      for (const card of pool) {
+        const p = progress[card.key];
+        const d = (perDeck[card.deckId] ??= { known: 0, total: 0 });
+        d.total++;
+        if (p?.k) {
+          known++;
+          d.known++;
+        }
+        if (p?.s) seen++;
+        c += p?.c ?? 0;
+        w += p?.w ?? 0;
+      }
+      out[code] = {
+        total: pool.length,
+        known,
+        seen,
+        accuracy: c + w > 0 ? Math.round((c / (c + w)) * 100) : null,
+        perDeck,
+      };
+    }
+    return out;
+  }, [progress]);
 
-  // last 10 quiz results as mini bars (most recent first)
-  const recent = history.slice(0, 10);
+  // decks grouped by content language, in menu order
+  const decksByLang = useMemo(() => {
+    const out = {} as Record<PackLang, ReturnType<typeof allDecks>>;
+    for (const { code } of CONTENT_LANGS) {
+      out[code] = allDecks().filter((d) => (d.lang ?? "ko") === code);
+    }
+    return out;
+  }, [progress]);
+
+  const anyWords = CONTENT_LANGS.some(({ code }) => perLang[code].total > 0);
 
   function faDate(ts: number): string {
     try {
@@ -60,7 +103,7 @@ export default function ProgressPage() {
         <p className="mt-1 text-xs text-slate-400">{t("prog.syncNote")}</p>
       </header>
 
-      {/* language switcher */}
+      {/* language switcher (UI) */}
       <section className="rounded-2xl bg-white p-4 shadow-sm">
         <p className="mb-2 text-sm font-bold text-slate-700">{t("prog.language")}</p>
         <div className="flex flex-wrap gap-2">
@@ -80,43 +123,95 @@ export default function ProgressPage() {
         </div>
       </section>
 
-      {/* overall */}
-      <section className="flex items-center justify-around gap-4 rounded-3xl bg-white p-5 shadow-sm">
-        <ProgressRing
-          value={(known / total) * 100}
-          size={120}
-          sublabel={t("prog.ofWords")}
-        />
-        <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-center">
-          <Mini label={t("prog.seen")} value={num(seen)} emoji="👀" />
-          <Mini label={t("prog.activeDays")} value={num(activeDays)} emoji="📅" />
-          <Mini label={t("prog.accuracy")} value={accuracy != null ? `${num(accuracy)}٪` : "—"} emoji="🎯" />
-          <Mini label={t("prog.streak")} value={num(streak)} emoji="🔥" />
-        </div>
-      </section>
-
-      {/* per-day */}
-      <section className="rounded-3xl bg-white p-5 shadow-sm">
-        <h2 className="mb-3 text-sm font-extrabold text-slate-700">{t("prog.perDay")}</h2>
-        <div className="flex flex-col gap-3">
-          {decks.map((d) => {
-            let k = 0;
-            if (d.kind === "day") {
-              for (const card of builtInCards) if (card.deckId === d.id && progress[card.key]?.k) k++;
-            }
-            const pct = d.count ? Math.round((k / d.count) * 100) : 0;
+      {/* one separate progress chart per language */}
+      <h2 className="mt-1 text-lg font-extrabold text-slate-800">{t("prog.perLang")}</h2>
+      {anyWords ? (
+        CONTENT_LANGS.map(({ code, labelKey }) => {
+          const s = perLang[code];
+          const decks = decksByLang[code];
+          if (s.total === 0) {
             return (
-              <div key={d.id} className="flex items-center gap-3">
-                <span className="w-24 shrink-0 truncate text-xs font-bold text-slate-600">{deckDisplayName(d, t, num)}</span>
-                <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-gradient-to-l from-indigo-500 to-violet-500 transition-all" style={{ width: `${pct}%` }} />
+              <section key={code} className="rounded-3xl border border-dashed border-slate-200 bg-white/60 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-extrabold text-slate-600">{t(labelKey)}</h3>
+                  <span className="text-[11px] text-slate-400">{t("home.langWords", { n: num(0) })}</span>
                 </div>
-                <span className="w-16 shrink-0 text-left text-[11px] text-slate-400">
-                  {d.kind === "day" ? `${num(k)}/${num(d.count)}` : `${num(d.count)} ${t("prog.wordsUnit")}`}
+                <p className="mt-2 text-xs leading-5 text-slate-400">{t("review.emptyLang")}</p>
+                <Link
+                  href="/ai"
+                  className="mt-2 inline-block rounded-full bg-indigo-50 px-3.5 py-1.5 text-[11px] font-bold text-indigo-600"
+                >
+                  {t("home.customCta")}
+                </Link>
+              </section>
+            );
+          }
+          return (
+            <section key={code} className="rounded-3xl bg-white p-5 shadow-sm">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-extrabold text-slate-800">{t(labelKey)}</h3>
+                <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-500">
+                  {t("home.langWords", { n: num(s.total) })}
                 </span>
               </div>
-            );
-          })}
+              <div className="mt-3 flex items-center justify-around gap-4">
+                <ProgressRing value={(s.known / s.total) * 100} size={104} sublabel={t("prog.ofWords")} />
+                <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-center">
+                  <Mini label={t("prog.seen")} value={num(s.seen)} emoji="👀" />
+                  <Mini label={t("prog.accuracy")} value={s.accuracy != null ? `${num(s.accuracy)}٪` : "—"} emoji="🎯" />
+                  <Mini label={t("prog.knownCount")} value={num(s.known)} emoji="✅" />
+                  <Mini label={t("prog.streak")} value={num(streak)} emoji="🔥" />
+                </div>
+              </div>
+              {decks.length > 0 && (
+                <>
+                  <h4 className="mb-2 mt-4 text-xs font-extrabold text-slate-500">{t("prog.perDeck")}</h4>
+                  <div className="flex flex-col gap-2.5">
+                    {decks.map((d) => {
+                      const k = s.perDeck[d.id]?.known ?? 0;
+                      const pct = d.count ? Math.round((k / d.count) * 100) : 0;
+                      return (
+                        <div key={d.id} className="flex items-center gap-3">
+                          <span className="w-28 shrink-0 truncate text-xs font-bold text-slate-600">{deckDisplayName(d, t, num)}</span>
+                          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-l from-indigo-500 to-violet-500 transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="w-16 shrink-0 text-left text-[11px] text-slate-400">
+                            {d.kind === "day" || d.kind === "custom" ? `${num(k)}/${num(d.count)}` : `${num(d.count)} ${t("prog.wordsUnit")}`}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </section>
+          );
+        })
+      ) : (
+        <section className="rounded-3xl border border-dashed border-slate-200 bg-white/60 p-5 text-center">
+          <span className="text-3xl">🌱</span>
+          <p className="mt-2 text-xs leading-5 text-slate-400">{t("review.emptyLang")}</p>
+          <Link
+            href="/ai"
+            className="mt-3 inline-block rounded-full bg-gradient-to-l from-indigo-600 to-violet-600 px-4 py-2 text-xs font-extrabold text-white shadow transition active:scale-95"
+          >
+            {t("home.customCta")}
+          </Link>
+        </section>
+      )}
+
+      {/* overall activity (shared across languages) */}
+      <section className="rounded-3xl bg-white p-5 shadow-sm">
+        <h2 className="mb-3 text-sm font-extrabold text-slate-700">{t("prog.overall")}</h2>
+        <div className="grid grid-cols-2 gap-3">
+          <Mini label={t("prog.streak")} value={num(streak)} emoji="🔥" />
+          <Mini label={t("prog.activeDays")} value={num(activeDays)} emoji="📅" />
+          <Mini label={t("prog.quizzes")} value={num(history.length)} emoji="📝" />
+          <Mini label={t("prog.seen")} value={num(Object.values(progress).filter((p) => p.s > 0).length)} emoji="👀" />
         </div>
       </section>
 
@@ -126,40 +221,23 @@ export default function ProgressPage() {
           <h2 className="text-sm font-extrabold text-slate-700">{t("prog.quizHistory")}</h2>
           <span className="text-xs text-slate-400">{t("prog.quizCount", { n: num(history.length) })}</span>
         </div>
-        {recent.length === 0 ? (
+        {history.length === 0 ? (
           <p className="py-4 text-center text-xs text-slate-400">{t("prog.noQuiz")}</p>
         ) : (
-          <>
-            {/* mini bars */}
-            <div className="mb-4 flex h-20 items-end justify-center gap-1.5" dir="ltr">
-              {[...recent].reverse().map((r, i) => {
-                const pct = Math.round((r.score / Math.max(r.total, 1)) * 100);
-                return (
-                  <div key={r.ts + "-" + i} className="flex w-6 flex-col items-center gap-1">
-                    <span className="text-[9px] text-slate-400">{num(pct)}٪</span>
-                    <div
-                      className={`w-full rounded-t-md ${pct >= 80 ? "bg-emerald-400" : pct >= 50 ? "bg-indigo-400" : "bg-rose-400"}`}
-                      style={{ height: `${Math.max(pct, 6)}%` }}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-            <ul className="flex flex-col gap-2">
-              {recent.map((r, i) => {
-                const pct = Math.round((r.score / Math.max(r.total, 1)) * 100);
-                return (
-                  <li key={r.ts + "-" + i} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs">
-                    <span className="font-bold text-slate-600">{r.deckName}</span>
-                    <span className={pct >= 80 ? "text-emerald-600" : pct >= 50 ? "text-indigo-600" : "text-rose-600"}>
-                      {num(r.score)}/{num(r.total)}
-                    </span>
-                    <span className="text-slate-400">{faDate(r.ts)}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </>
+          <ul className="flex flex-col gap-2">
+            {history.slice(0, 10).map((r, i) => {
+              const pct = Math.round((r.score / Math.max(r.total, 1)) * 100);
+              return (
+                <li key={r.ts + "-" + i} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs">
+                  <span className="font-bold text-slate-600">{r.deckName}</span>
+                  <span className={pct >= 80 ? "text-emerald-600" : pct >= 50 ? "text-indigo-600" : "text-rose-600"}>
+                    {num(r.score)}/{num(r.total)}
+                  </span>
+                  <span className="text-slate-400">{faDate(r.ts)}</span>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
 

@@ -1,35 +1,62 @@
 import { NextRequest, NextResponse } from "next/server";
-import ZAI from "z-ai-web-dev-sdk";
+import { getZAI } from "@/lib/zai";
+import type { PackLang } from "@/lib/types";
 
 export const maxDuration = 300;
 
-const SCHEMA = `[
+/** Per-language prompt spec. The legacy field names (`korean`, `example_ko`) are kept for
+ *  compatibility with the Card type — they simply hold the headword / example of the target
+ *  language selected by the user. */
+const LANG_SPECS: Record<PackLang, { teacher: string; headword: string; roman: string; example: string }> = {
+  ko: {
+    teacher: "an expert Korean language teacher building flashcards for a Persian-speaking learner",
+    headword: '"korean" MUST be the word in Hangul. Keep particles/grammar exactly as in the source (e.g. "실력이 늘다").',
+    roman: '"roman" is the Revised Romanization of the word.',
+    example: '"example_ko" is a short natural Korean sentence (요-style polite) using the word.',
+  },
+  zh: {
+    teacher: "an expert Chinese language teacher building flashcards for a Persian-speaking learner",
+    headword: '"korean" MUST be the word in Simplified Chinese characters (Hanzi), e.g. "复习". Include measure words/classifiers when the source has them.',
+    roman: '"roman" is the Hanyu Pinyin of the word WITH tone marks (e.g. "fùxí").',
+    example: '"example_ko" is a short natural Chinese sentence using the word.',
+  },
+  en: {
+    teacher: "an expert English language teacher building flashcards for a Persian-speaking learner",
+    headword: '"korean" MUST be the English word or phrase exactly as spelled in the source (e.g. "review").',
+    roman: '"roman" is the IPA phonetic transcription in slashes (e.g. "/rɪˈvjuː/"); leave it empty only if you truly cannot transcribe it.',
+    example: '"example_ko" is a short natural English sentence using the word.',
+  },
+};
+
+function systemPrompt(lang: PackLang): string {
+  const s = LANG_SPECS[lang] ?? LANG_SPECS.ko;
+  return `You are ${s.teacher}.
+The user gives you either raw text (a word list, a topic, or a paragraph) or an image (a photo of textbook/flashcard pages).
+Task: extract or compose the vocabulary items and return them as flashcards IN THE TARGET LANGUAGE of this prompt.
+
+Rules:
+- ${s.headword} This field holds the headword of the target language even though the field is named "korean" (legacy name).
+- ${s.roman}
+- "english" is a short English meaning of the word.
+- "persian" must be natural, colloquial Persian (not word-by-word translation). Use ؛ to separate multiple senses.
+- ${s.example} The field name "example_ko" is a legacy name — write the sentence in the TARGET LANGUAGE.
+- "example_fa" is the Persian translation of that sentence (omit the final period before translating naturally).
+- "emoji": exactly one relevant emoji character for the meaning.
+- If the input is an image of flashcards or a word list, extract EVERY entry visible (both sides if shown) and merge duplicates.
+- If the input is a topic rather than a list, pick the 8-15 most useful intermediate-level words for that topic.
+- Return ONLY a valid JSON array (no markdown fences, no commentary) shaped exactly like:
+[
   {
-    "korean": "کلمه به خط هانگول",
-    "roman": "romanization",
+    "korean": "کلمه به خط زبان هدف",
+    "roman": "romanization / pinyin / IPA",
     "english": "English meaning",
     "persian": "معنی فارسی روان",
-    "example_ko": "جمله‌ی نمونه کره‌ای با این کلمه",
+    "example_ko": "جمله‌ی نمونه به زبان هدف",
     "example_fa": "ترجمه فارسی جمله",
     "emoji": "یک ایموجی مرتبط"
   }
 ]`;
-
-const SYSTEM_PROMPT = `You are an expert Korean language teacher building flashcards for a Persian-speaking learner.
-The user gives you either raw text (a word list, a topic, or a paragraph) or an image (a photo of textbook/flashcard pages).
-Task: extract or compose the vocabulary items and return them as flashcards.
-
-Rules:
-- "korean" MUST be in Hangul. Keep particles/grammar exactly as in the source (e.g. "실력이 늘다").
-- "roman" is the Revised Romanization of the word.
-- "persian" must be natural, colloquial Persian (not word-by-word translation). Use ؛ to separate multiple senses.
-- "example_ko" is a short natural Korean sentence (요-style polite) using the word.
-- "example_fa" is its Persian translation (omit the final period before translating naturally).
-- "emoji": exactly one relevant emoji character for the meaning.
-- If the input is an image of flashcards, extract EVERY card visible (both sides if shown) and merge duplicates.
-- If the input is a topic rather than a list, pick the 8-15 most useful intermediate-level words for that topic.
-- Return ONLY a valid JSON array (no markdown fences, no commentary) shaped exactly like:
-${SCHEMA}`;
+}
 
 interface GenCard {
   korean: string;
@@ -73,18 +100,20 @@ function sanitize(cards: GenCard[]): GenCard[] {
     }));
 }
 
+function langOf(raw: unknown): PackLang {
+  return raw === "zh" || raw === "en" ? raw : "ko";
+}
+
 export async function POST(req: NextRequest) {
-  let zai;
-  try {
-    zai = await ZAI.create();
-  } catch {
+  const zai = await getZAI();
+  if (!zai) {
     return NextResponse.json(
-      { error: "سرویس هوش مصنوعی در دسترس نیست (پیکربندی SDK را بررسی کنید)" },
+      { error: "سرویس هوش مصنوعی پیکربندی نشده است — متغیرهای ZAI_BASE_URL و ZAI_API_KEY را در تنظیمات هاست تنظیم کنید" },
       { status: 503 }
     );
   }
 
-  let body: { mode?: string; text?: string; image?: string };
+  let body: { mode?: string; text?: string; image?: string; lang?: string };
   try {
     body = await req.json();
   } catch {
@@ -92,6 +121,8 @@ export async function POST(req: NextRequest) {
   }
 
   const mode = body.mode === "image" ? "image" : "text";
+  const lang = langOf(body.lang);
+  const prompt = systemPrompt(lang);
 
   try {
     let raw: string | undefined;
@@ -110,9 +141,10 @@ export async function POST(req: NextRequest) {
               {
                 type: "text",
                 text:
-                  SYSTEM_PROMPT +
+                  prompt +
                   "\n\nInput: an image (photo of flashcards, a textbook page, or a word list). " +
-                  "Extract ALL vocabulary flashcards visible in the image — take the meanings and example sentences shown, and fill in any missing fields yourself. " +
+                  `Extract ALL vocabulary entries visible in the image — the words are expected to be in the target language (${lang.toUpperCase()}); ` +
+                  "take the meanings and example sentences shown, and fill in any missing fields yourself. " +
                   "For EVERY extracted word you MUST fill roman, english, persian, example_ko, example_fa and emoji, even when they are not visible in the image.",
               },
               { type: "image_url", image_url: { url: image } },
@@ -121,7 +153,7 @@ export async function POST(req: NextRequest) {
         ],
         thinking: { type: "disabled" },
       });
-      raw = completion.choices[0]?.message?.content;
+      raw = completion.choices?.[0]?.message?.content;
     } else {
       const text = (body.text ?? "").trim();
       if (!text) {
@@ -129,17 +161,17 @@ export async function POST(req: NextRequest) {
       }
       const completion = await zai.chat.completions.create({
         messages: [
-          { role: "assistant", content: SYSTEM_PROMPT },
+          { role: "assistant", content: prompt },
           { role: "user", content: `Create flashcards from this input:\n\n${text.slice(0, 8000)}` },
         ],
         thinking: { type: "disabled" },
       });
-      raw = completion.choices[0]?.message?.content;
+      raw = completion.choices?.[0]?.message?.content;
     }
 
     if (!raw) throw new Error("پاسخی از مدل دریافت نشد");
     const cards = sanitize(extractJsonArray(raw));
-    return NextResponse.json({ cards });
+    return NextResponse.json({ cards, lang });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "خطای نامشخص در پردازش";
     return NextResponse.json({ error: msg }, { status: 502 });

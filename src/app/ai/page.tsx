@@ -20,6 +20,10 @@ interface DraftCard {
   illustrating?: boolean;
 }
 
+function langEmoji(lang: PackLang): string {
+  return lang === "zh" ? "🇨🇳" : lang === "en" ? "🇬🇧" : "🇰🇷";
+}
+
 const EXAMPLE_TEXT = `예:
 실력을 키우다
 자기 계발
@@ -39,6 +43,7 @@ export default function AiPage() {
   const [drafts, setDrafts] = useState<DraftCard[] | null>(null);
   const [deckName, setDeckName] = useState("");
   const [deckLang, setDeckLang] = useState<PackLang>("ko");
+  const [saveTarget, setSaveTarget] = useState(""); // "" = create a new deck
   const [decks, setDecks] = useState<CustomDeck[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -86,8 +91,8 @@ export default function AiPage() {
     try {
       const body =
         tab === "text"
-          ? { mode: "text", text }
-          : { mode: "image", image };
+          ? { mode: "text", text, lang: deckLang }
+          : { mode: "image", image, lang: deckLang };
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -97,7 +102,7 @@ export default function AiPage() {
       if (!res.ok) throw new Error(data.error ?? t("ai.errorGeneric"));
       const cards: DraftCard[] = (data.cards ?? []).map((c: DraftCard) => ({
         ...c,
-        emoji: c.emoji || "🇰🇷",
+        emoji: c.emoji || langEmoji(deckLang),
       }));
       if (!cards.length) throw new Error(t("ai.noWords"));
       setDrafts(cards);
@@ -143,19 +148,32 @@ export default function AiPage() {
 
   function save() {
     if (!drafts?.length) return;
-    const id = `d${Date.now().toString(36)}`;
-    saveDeck({
-      id,
-      name: deckName.trim() || t("ai.newDeck"),
-      createdAt: Date.now(),
-      lang: deckLang,
-      cards: drafts.map(({ illustrating, ...c }) => c),
-    });
+    const cards = drafts.map(({ illustrating, ...c }) => c);
+    const existing = getDecks().find((d) => d.id === saveTarget);
+    if (existing) {
+      // append the new cards to the existing deck of this language
+      saveDeck({ ...existing, cards: [...existing.cards, ...cards] });
+      setStatus(t("ai.appendedMsg", { n: num(cards.length), name: existing.name }));
+    } else {
+      saveDeck({
+        id: `d${Date.now().toString(36)}`,
+        name: deckName.trim() || t("ai.newDeck"),
+        createdAt: Date.now(),
+        lang: deckLang,
+        cards,
+      });
+      setStatus(t("ai.savedMsg"));
+    }
     setDecks(getDecks());
     setDrafts(null);
     setText("");
     setImage(null);
-    setStatus(t("ai.savedMsg"));
+    setSaveTarget("");
+  }
+
+  function pickLang(code: PackLang) {
+    setDeckLang(code);
+    setSaveTarget("");
   }
 
   function removeDeck(id: string) {
@@ -227,6 +245,26 @@ export default function AiPage() {
         </div>
       )}
 
+      {/* target language — words from the text/image below are added to THIS language */}
+      <section className="rounded-2xl bg-white p-4 shadow-sm">
+        <p className="mb-2 text-sm font-bold text-slate-700">{t("ai.langLabel")}</p>
+        <div className="flex flex-wrap gap-2">
+          {CONTENT_LANGS.map(({ code, labelKey }) => (
+            <button
+              key={code}
+              onClick={() => pickLang(code)}
+              className={`rounded-full px-3.5 py-2 text-xs font-bold transition ${
+                deckLang === code
+                  ? "bg-indigo-600 text-white shadow shadow-indigo-200"
+                  : "bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:ring-indigo-300"
+              }`}
+            >
+              {t(labelKey)}
+            </button>
+          ))}
+        </div>
+      </section>
+
       <button
         onClick={generate}
         disabled={busy || (tab === "text" ? !text.trim() : !image)}
@@ -266,22 +304,25 @@ export default function AiPage() {
             className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
             placeholder={t("ai.deckNamePh")}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold text-slate-400">{t("ai.langLabel")}:</span>
-            {CONTENT_LANGS.map(({ code, labelKey }) => (
-              <button
-                key={code}
-                onClick={() => setDeckLang(code)}
-                className={`rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
-                  deckLang === code
-                    ? "bg-indigo-600 text-white shadow shadow-indigo-200"
-                    : "bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:ring-indigo-300"
-                }`}
-              >
-                {t(labelKey)}
-              </button>
-            ))}
-          </div>
+          {/* save target: append to an existing deck of this language, or create a new one */}
+          <label className="flex items-center gap-2 text-xs text-slate-500">
+            <span className="shrink-0 font-bold">{t("ai.langLabel")}:</span>
+            <span className="font-extrabold text-indigo-600">{t(CONTENT_LANGS.find((l) => l.code === deckLang)?.labelKey ?? "home.langKo")}</span>
+          </label>
+          <select
+            value={saveTarget}
+            onChange={(e) => setSaveTarget(e.target.value)}
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400"
+          >
+            <option value="">➕ {t("ai.newDeckOpt")}</option>
+            {decks
+              .filter((d) => (d.lang ?? "ko") === deckLang)
+              .map((d) => (
+                <option key={d.id} value={d.id}>
+                  ↳ {t("ai.existingDeck")} — {d.name}
+                </option>
+              ))}
+          </select>
           <div className="flex max-h-[420px] flex-col gap-2 overflow-y-auto">
             {drafts.map((c, i) => (
               <div key={i} className="rounded-2xl bg-slate-50 p-3">
