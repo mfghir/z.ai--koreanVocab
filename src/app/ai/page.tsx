@@ -424,7 +424,15 @@ export default function AiPage() {
       {/* saved decks */}
       {decks.length > 0 && (
         <section className="rounded-3xl bg-white p-4 shadow-sm">
-          <h2 className="mb-3 text-sm font-extrabold text-slate-700">{t("ai.myDecks")}</h2>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-extrabold text-slate-700">{t("ai.myDecks")}</h2>
+            <Link
+              href="/cards"
+              className="rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-bold text-slate-600 transition active:scale-95"
+            >
+              {t("cards.edit")} / {t("cards.delete")} ←
+            </Link>
+          </div>
           <ul className="flex flex-col gap-2">
             {decks.map((d) => (
               <li key={d.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2.5">

@@ -1,17 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
 import { allContentLangs, deleteDeck, getDecks, saveDeck } from "@/lib/storage";
 import type { CustomDeck } from "@/lib/types";
 
 type CardRow = CustomDeck["cards"][number];
 
-/** Manage every user-created deck: view, edit and delete its cards. */
+/** Loose search normalization: case-insensitive + unify Persian/Arabic letter variants. */
+function norm(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[يى]/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/\u200c/g, " ")
+    .trim();
+}
+
+/** Manage every user-created deck: view, edit, search, and delete its cards. */
 export default function CardsPage() {
   const { t, num } = useI18n();
   const [decks, setDecks] = useState<CustomDeck[]>([]);
+  const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<{ deckId: string; index: number } | null>(null);
   const [form, setForm] = useState<CardRow | null>(null);
   const [status, setStatus] = useState("");
@@ -19,6 +30,29 @@ export default function CardsPage() {
   useEffect(() => {
     setDecks(getDecks());
   }, []);
+
+  // decks (+ their cards) filtered by the search query across all fields
+  const filtered = useMemo(() => {
+    const q = norm(query);
+    if (!q) return decks.map((d) => ({ deck: d, cards: d.cards.map((c, i) => ({ card: c, index: i })) }));
+    const out: { deck: CustomDeck; cards: { card: CardRow; index: number }[] }[] = [];
+    for (const d of decks) {
+      const deckHit = norm(d.name).includes(q);
+      const cards = d.cards
+        .map((card, index) => ({ card, index }))
+        .filter(({ card }) =>
+          deckHit ||
+          norm(card.korean).includes(q) ||
+          norm(card.roman ?? "").includes(q) ||
+          norm(card.english ?? "").includes(q) ||
+          norm(card.persian ?? "").includes(q) ||
+          norm(card.example_ko ?? "").includes(q) ||
+          norm(card.example_fa ?? "").includes(q)
+        );
+      if (cards.length) out.push({ deck: d, cards });
+    }
+    return out;
+  }, [decks, query]);
 
   function langChip(code?: string) {
     const l = allContentLangs().find((x) => x.code === (code ?? "ko"));
@@ -80,6 +114,27 @@ export default function CardsPage() {
         <p className="mt-1 text-xs leading-5 text-slate-400">{t("cards.subtitle")}</p>
       </header>
 
+      {/* search across every deck and field */}
+      {decks.length > 0 && (
+        <div className="relative">
+          <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-sm text-slate-400">🔍</span>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("cards.search")}
+            className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pe-10 ps-10 text-sm shadow-sm outline-none transition focus:border-indigo-400"
+          />
+          {query && (
+            <button
+              onClick={() => setQuery("")}
+              className="absolute inset-y-0 end-3 my-auto h-6 w-6 rounded-full bg-slate-100 text-[11px] font-bold text-slate-500"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      )}
+
       {status && <p className="rounded-2xl bg-emerald-50 p-3 text-xs font-bold text-emerald-600">✓ {status}</p>}
 
       {decks.length === 0 ? (
@@ -93,14 +148,16 @@ export default function CardsPage() {
             {t("home.customCta")}
           </Link>
         </section>
+      ) : filtered.length === 0 ? (
+        <p className="rounded-2xl bg-white p-6 text-center text-xs text-slate-400 shadow-sm">🔎 {t("cards.noResult")}</p>
       ) : (
-        decks.map((deck) => (
+        filtered.map(({ deck, cards }) => (
           <section key={deck.id} className="rounded-3xl bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <h2 className="truncate text-sm font-extrabold text-slate-800">{deck.name}</h2>
                 <p className="mt-0.5 text-[11px] text-slate-400">
-                  {langChip(deck.lang)} · {t("cards.cardsUnit", { n: num(deck.cards.length) })}
+                  {langChip(deck.lang)} · {t("cards.cardsUnit", { n: num(query ? cards.length : deck.cards.length) })}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
@@ -126,7 +183,7 @@ export default function CardsPage() {
             </div>
 
             <ul className="mt-3 flex flex-col gap-2">
-              {deck.cards.map((c, i) => {
+              {cards.map(({ card: c, index: i }) => {
                 const isEditing = editing?.deckId === deck.id && editing.index === i;
                 if (isEditing && form) {
                   return (

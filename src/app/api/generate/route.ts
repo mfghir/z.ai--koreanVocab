@@ -58,20 +58,21 @@ Rules:
 - "english" is a short English meaning of the word.
 - "persian" must be natural, colloquial Persian (not word-by-word translation). Use ؛ to separate multiple senses.
 - ${s.example} The field name "example_ko" is a legacy name — write the sentence in the TARGET LANGUAGE.
+- CRITICAL — scripts: "korean" and "example_ko" MUST be written in the TARGET language's own script. NEVER put Persian text there (Persian belongs ONLY in "persian" and "example_fa") and never an English sentence (English belongs only in "english").
 - "example_fa" is the Persian translation of that sentence (omit the final period before translating naturally).
 - "emoji": exactly one relevant emoji character for the meaning.
 - If the input is an image of flashcards or a word list, extract EVERY entry visible (both sides if shown) and merge duplicates.
 - If the input is a topic rather than a list, pick the 8-15 most useful intermediate-level words for that topic.
-- Return ONLY a valid JSON array (no markdown fences, no commentary) shaped exactly like:
+- Return ONLY a valid JSON array (no markdown fences, no commentary) shaped exactly like (the values below only demonstrate the SHAPE — always write "korean" and "example_ko" in the TARGET language's own script):
 [
   {
-    "korean": "کلمه به خط زبان هدف",
+    "korean": "<the word, in the target language's script>",
     "roman": "romanization / pinyin / IPA",
     "english": "English meaning",
     "persian": "معنی فارسی روان",
-    "example_ko": "جمله‌ی نمونه به زبان هدف",
+    "example_ko": "<a short sentence, in the target language's script>",
     "example_fa": "ترجمه فارسی جمله",
-    "emoji": "یک ایموجی مرتبط"
+    "emoji": "🌍"
   }
 ]`;
 }
@@ -122,6 +123,7 @@ function sanitize(cards: GenCard[]): GenCard[] {
   return cards
     .filter((c) => c && typeof c.korean === "string" && c.korean.trim())
     .slice(0, 60)
+    .map((c) => fixScript(c))
     .map((c) => ({
       korean: c.korean.trim(),
       roman: typeof c.roman === "string" ? c.roman.trim() : undefined,
@@ -132,6 +134,22 @@ function sanitize(cards: GenCard[]): GenCard[] {
       emoji: typeof c.emoji === "string" && c.emoji.trim() ? [...c.emoji.trim()][0] : undefined,
       bbox: cleanBbox(c.bbox),
     }));
+}
+
+/** Guard: the model sometimes writes the example sentence in Persian. Persian text
+ *  belongs in "example_fa" — move it there and leave "example_ko" empty instead of
+ *  showing a Persian sentence as the target-language example. */
+function fixScript(c: GenCard): GenCard {
+  const hasPersian = (s?: string) => !!s && /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/.test(s);
+  if (hasPersian(c.example_ko)) {
+    const fa = (c.example_ko ?? "").trim();
+    return {
+      ...c,
+      example_fa: c.example_fa && c.example_fa.trim() ? c.example_fa : fa,
+      example_ko: undefined,
+    };
+  }
+  return c;
 }
 
 export async function POST(req: NextRequest) {
@@ -176,7 +194,9 @@ export async function POST(req: NextRequest) {
                   "\n\nInput: an image (photo of flashcards, a textbook page, or a word list). " +
                   `Extract ALL vocabulary entries visible in the image — the words are expected to be in the target language (${langLabel}); ` +
                   "take the meanings and example sentences shown, and fill in any missing fields yourself. " +
-                  "For EVERY extracted word you MUST fill roman, english, persian, example_ko, example_fa and emoji, even when they are not visible in the image.\n" +
+                  "For EVERY extracted word you MUST fill roman, english, persian, example_ko, example_fa and emoji, even when they are not visible in the image. " +
+                  `"example_ko" MUST be a natural sentence WRITTEN IN ${langLabel} using the word — never copy the Persian meaning into it; the Persian translation of the sentence goes to "example_fa". ` +
+                  '"roman" must use the target language\'s standard romanization (Hanyu Pinyin WITH tone marks for Chinese, Revised Romanization for Korean, IPA for English); produce it yourself when it is not visible in the image.\n' +
                   'ADDITIONAL TASK — pictures: for every card also return "bbox": [x1, y1, x2, y2], four integers from 0 to 1000, ' +
                   "the bounding box of the illustration/picture region that belongs to this word in the provided image " +
                   "(normalized to the image width and height, origin at the top-left). " +

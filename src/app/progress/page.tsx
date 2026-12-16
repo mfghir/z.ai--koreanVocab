@@ -61,6 +61,9 @@ export default function ProgressPage() {
 
   const decks = useMemo(() => allDecks().filter((d) => (d.lang ?? "ko") === cl), [cl]);
 
+  // cross-language totals (shared, not per language)
+  const seenTotal = useMemo(() => Object.values(progress).filter((p) => p.s > 0).length, [progress]);
+
   function pickLang(code: PackLang) {
     setCl(code);
     saveContentLang(code);
@@ -177,36 +180,13 @@ export default function ProgressPage() {
         )}
       </section>
 
-      {/* app/UI language switcher */}
-      <section className="rounded-2xl bg-white p-4 shadow-sm">
-        <p className="mb-2 text-sm font-bold text-slate-700">{t("prog.language")}</p>
-        <div className="flex flex-wrap gap-2">
-          {(["fa", "en", "zh", "ko"] as UiLang[]).map((l) => (
-            <button
-              key={l}
-              onClick={() => setLang(l as UiLang)}
-              className={`rounded-full px-3.5 py-2 text-xs font-bold transition ${
-                lang === l
-                  ? "bg-indigo-600 text-white shadow shadow-indigo-200"
-                  : "bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:ring-indigo-300"
-              }`}
-            >
-              {l === "fa" ? "فارسی" : l === "en" ? "English" : l === "zh" ? "中文" : "한국어"}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* overall activity (shared across languages) */}
-      <section className="rounded-3xl bg-white p-5 shadow-sm">
-        <h2 className="mb-3 text-sm font-extrabold text-slate-700">{t("prog.overall")}</h2>
-        <div className="grid grid-cols-2 gap-3">
-          <Mini label={t("prog.streak")} value={num(streak)} emoji="🔥" />
-          <Mini label={t("prog.activeDays")} value={num(activeDays)} emoji="📅" />
-          <Mini label={t("prog.quizzes")} value={num(history.length)} emoji="📝" />
-          <Mini label={t("prog.seen")} value={num(Object.values(progress).filter((p) => p.s > 0).length)} emoji="👀" />
-        </div>
-      </section>
+      {/* overall activity — slim chip strip (shared across languages) */}
+      <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold text-slate-500">
+        <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">🔥 {t("home.days", { n: num(streak) })}</span>
+        <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">📅 {t("prog.activeDays")}: {num(activeDays)}</span>
+        <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">📝 {t("prog.quizzes")}: {num(history.length)}</span>
+        <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">👀 {t("prog.seen")}: {num(seenTotal)}</span>
+      </div>
 
       {/* quiz history */}
       <section className="rounded-3xl bg-white p-5 shadow-sm">
@@ -234,25 +214,51 @@ export default function ProgressPage() {
         )}
       </section>
 
-      {/* danger zone */}
-      <section className="rounded-3xl border border-rose-100 bg-rose-50/50 p-5">
-        <h2 className="text-sm font-extrabold text-rose-600">{t("prog.resetTitle")}</h2>
-        <p className="mt-1 text-xs leading-5 text-rose-400">{t("prog.resetBody")}</p>
-        {!confirmReset ? (
-          <button onClick={() => setConfirmReset(true)} className="mt-3 rounded-full bg-rose-500 px-4 py-2 text-xs font-bold text-white transition active:scale-95">
-            {t("prog.resetBtn")}
-          </button>
-        ) : (
-          <div className="mt-3 flex gap-2">
-            <button onClick={doReset} className="rounded-full bg-rose-600 px-4 py-2 text-xs font-bold text-white transition active:scale-95">
-              {t("prog.resetYes")}
-            </button>
-            <button onClick={() => setConfirmReset(false)} className="rounded-full bg-white px-4 py-2 text-xs font-bold text-slate-500 ring-1 ring-slate-200">
-              {t("prog.cancel")}
-            </button>
+      {/* settings — UI language & data reset, tucked away at the bottom */}
+      <details className="group rounded-3xl bg-white p-4 shadow-sm">
+        <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-extrabold text-slate-600">
+          <span>⚙️ {t("prog.settings")}</span>
+          <span className="text-xs text-slate-400 transition group-open:rotate-180">▾</span>
+        </summary>
+        <div className="mt-4 flex flex-col gap-4">
+          <div>
+            <p className="mb-2 text-xs font-bold text-slate-500">{t("prog.language")}</p>
+            <div className="flex flex-wrap gap-2">
+              {(["fa", "en", "zh", "ko"] as UiLang[]).map((l) => (
+                <button
+                  key={l}
+                  onClick={() => setLang(l as UiLang)}
+                  className={`rounded-full px-3.5 py-2 text-xs font-bold transition ${
+                    lang === l
+                      ? "bg-indigo-600 text-white shadow shadow-indigo-200"
+                      : "bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:ring-indigo-300"
+                  }`}
+                >
+                  {l === "fa" ? "فارسی" : l === "en" ? "English" : l === "zh" ? "中文" : "한국어"}
+                </button>
+              ))}
+            </div>
           </div>
-        )}
-      </section>
+          <div className="rounded-2xl border border-rose-100 bg-rose-50/50 p-4">
+            <h3 className="text-xs font-extrabold text-rose-600">{t("prog.resetTitle")}</h3>
+            <p className="mt-1 text-[11px] leading-5 text-rose-400">{t("prog.resetBody")}</p>
+            {!confirmReset ? (
+              <button onClick={() => setConfirmReset(true)} className="mt-3 rounded-full bg-rose-500 px-4 py-2 text-xs font-bold text-white transition active:scale-95">
+                {t("prog.resetBtn")}
+              </button>
+            ) : (
+              <div className="mt-3 flex gap-2">
+                <button onClick={doReset} className="rounded-full bg-rose-600 px-4 py-2 text-xs font-bold text-white transition active:scale-95">
+                  {t("prog.resetYes")}
+                </button>
+                <button onClick={() => setConfirmReset(false)} className="rounded-full bg-white px-4 py-2 text-xs font-bold text-slate-500 ring-1 ring-slate-200">
+                  {t("prog.cancel")}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </details>
     </div>
   );
 }

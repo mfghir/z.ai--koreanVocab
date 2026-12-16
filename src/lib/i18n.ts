@@ -177,6 +177,10 @@ const fa = {
   "home.langAdd": "➕ زبان جدید",
   "home.newLangPrompt": "نام زبان جدید را بنویس (می‌توانی پرچم هم اضافه کنی، مثل: فرانسوی 🇫🇷):",
   "home.newLangAdded": "زبان «{name}» اضافه شد ✓",
+
+  "cards.search": "جست‌وجو در کارت‌ها…",
+  "cards.noResult": "چیزی پیدا نشد.",
+  "prog.settings": "تنظیمات",
 };
 
 export type TKey = keyof typeof fa;
@@ -345,6 +349,10 @@ const en: Record<TKey, string> = {
   "home.langAdd": "➕ New language",
   "home.newLangPrompt": "Type the name of the new language (a flag emoji works too, e.g. Français 🇫🇷):",
   "home.newLangAdded": "Language “{name}” added ✓",
+
+  "cards.search": "Search cards…",
+  "cards.noResult": "No matches.",
+  "prog.settings": "Settings",
 };
 
 const zh: Record<TKey, string> = {
@@ -511,6 +519,10 @@ const zh: Record<TKey, string> = {
   "home.langAdd": "➕ 新语言",
   "home.newLangPrompt": "输入新语言的名称（可带旗帜，例如：法语 🇫🇷）：",
   "home.newLangAdded": "已添加语言「{name}」✓",
+
+  "cards.search": "搜索卡片…",
+  "cards.noResult": "没有匹配的结果。",
+  "prog.settings": "设置",
 };
 
 const ko: Record<TKey, string> = {
@@ -677,6 +689,10 @@ const ko: Record<TKey, string> = {
   "home.langAdd": "➕ 새 언어",
   "home.newLangPrompt": "새 언어 이름을 입력하세요 (깃발 이모지도 가능, 예: 프랑스어 🇫🇷):",
   "home.newLangAdded": "「{name}」언어가 추가됐어요 ✓",
+
+  "cards.search": "카드 검색…",
+  "cards.noResult": "검색 결과가 없어요.",
+  "prog.settings": "설정",
 };
 
 export const translations: Record<UiLang, Record<TKey, string>> = { fa, en, zh, ko };

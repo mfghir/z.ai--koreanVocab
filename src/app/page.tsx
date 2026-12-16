@@ -123,21 +123,29 @@ export default function HomePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* content language — compact select in the corner */}
+      {/* content language — compact select in the corner + my-cards shortcut */}
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-bold text-slate-500">{t("home.contentLang")}</span>
-        <select
-          value={cl}
-          onChange={(e) => onLangSelect(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm outline-none focus:border-indigo-400"
-        >
-          {langs.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.flag} {l.label}
-            </option>
-          ))}
-          <option value="__add">{t("home.langAdd")}</option>
-        </select>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/cards"
+            className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-indigo-600 shadow-sm transition active:scale-95"
+          >
+            🗂 {t("nav.cards")}
+          </Link>
+          <select
+            value={cl}
+            onChange={(e) => onLangSelect(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm outline-none focus:border-indigo-400"
+          >
+            {langs.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.flag} {l.label}
+              </option>
+            ))}
+            <option value="__add">{t("home.langAdd")}</option>
+          </select>
+        </div>
       </div>
 
       {/* hero */}
@@ -234,7 +242,15 @@ export default function HomePage() {
 
       {customs.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h3 className="mt-1 text-sm font-extrabold text-violet-500">{t("home.customSection")}</h3>
+          <div className="flex items-center justify-between">
+            <h3 className="mt-1 text-sm font-extrabold text-violet-500">{t("home.customSection")}</h3>
+            <Link
+              href="/cards"
+              className="rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-bold text-violet-600 transition active:scale-95"
+            >
+              {t("cards.edit")} / {t("cards.delete")} ←
+            </Link>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {customs.map((d) => (
               <DayCard
