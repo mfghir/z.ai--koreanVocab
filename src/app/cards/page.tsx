@@ -2,26 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import LangSelect from "@/components/LangSelect";
 import { useI18n } from "@/components/I18nProvider";
-import { allContentLangs, deleteDeck, getDecks, saveDeck } from "@/lib/storage";
-import type { CustomDeck } from "@/lib/types";
+import { allContentLangs, deleteDeck, getDecks, getContentLang, saveDeck } from "@/lib/storage";
+import { compactText, matchesQuery, normText } from "@/lib/search";
+import type { CustomDeck, PackLang } from "@/lib/types";
 
 type CardRow = CustomDeck["cards"][number];
-
-/** Loose search normalization: case-insensitive + unify Persian/Arabic letter variants. */
-function norm(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[يى]/g, "ی")
-    .replace(/ك/g, "ک")
-    .replace(/\u200c/g, " ")
-    .trim();
-}
 
 /** Manage every user-created deck: view, edit, search, and delete its cards. */
 export default function CardsPage() {
   const { t, num } = useI18n();
   const [decks, setDecks] = useState<CustomDeck[]>([]);
+  const [cl, setCl] = useState<PackLang>("ko");
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<{ deckId: string; index: number } | null>(null);
   const [form, setForm] = useState<CardRow | null>(null);
@@ -29,30 +22,34 @@ export default function CardsPage() {
 
   useEffect(() => {
     setDecks(getDecks());
+    setCl(getContentLang());
   }, []);
 
-  // decks (+ their cards) filtered by the search query across all fields
+  // decks of the selected language (+ their cards) filtered by the search query across all fields
+  const scoped = useMemo(() => decks.filter((d) => (d.lang ?? "ko") === cl), [decks, cl]);
   const filtered = useMemo(() => {
-    const q = norm(query);
-    if (!q) return decks.map((d) => ({ deck: d, cards: d.cards.map((c, i) => ({ card: c, index: i })) }));
+    const q = normText(query);
+    const qc = compactText(query);
+    if (!q) return scoped.map((d) => ({ deck: d, cards: d.cards.map((c, i) => ({ card: c, index: i })) }));
     const out: { deck: CustomDeck; cards: { card: CardRow; index: number }[] }[] = [];
-    for (const d of decks) {
-      const deckHit = norm(d.name).includes(q);
+    for (const d of scoped) {
+      const deckHit = matchesQuery(d.name, q, qc);
       const cards = d.cards
         .map((card, index) => ({ card, index }))
         .filter(({ card }) =>
           deckHit ||
-          norm(card.korean).includes(q) ||
-          norm(card.roman ?? "").includes(q) ||
-          norm(card.english ?? "").includes(q) ||
-          norm(card.persian ?? "").includes(q) ||
-          norm(card.example_ko ?? "").includes(q) ||
-          norm(card.example_fa ?? "").includes(q)
+          matchesQuery(card.korean, q, qc) ||
+          matchesQuery(card.roman, q, qc) ||
+          matchesQuery(card.english, q, qc) ||
+          matchesQuery(card.persian, q, qc) ||
+          matchesQuery(card.example_ko, q, qc) ||
+          matchesQuery(card.example_roman, q, qc) ||
+          matchesQuery(card.example_fa, q, qc)
         );
       if (cards.length) out.push({ deck: d, cards });
     }
     return out;
-  }, [decks, query]);
+  }, [scoped, query]);
 
   function langChip(code?: string) {
     const l = allContentLangs().find((x) => x.code === (code ?? "ko"));
@@ -109,9 +106,12 @@ export default function CardsPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header>
-        <h1 className="text-xl font-extrabold text-slate-800">{t("cards.title")}</h1>
-        <p className="mt-1 text-xs leading-5 text-slate-400">{t("cards.subtitle")}</p>
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-extrabold text-slate-800">{t("cards.title")}</h1>
+          <p className="mt-1 text-xs leading-5 text-slate-400">{t("cards.subtitle")}</p>
+        </div>
+        <LangSelect value={cl} onChange={setCl} />
       </header>
 
       {/* search across every deck and field */}
@@ -222,6 +222,13 @@ export default function CardsPage() {
                           placeholder={t("cards.examplePh")}
                           dir="ltr"
                           className="font-kr rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-indigo-400"
+                        />
+                        <input
+                          value={form.example_roman ?? ""}
+                          onChange={(e) => set("example_roman", e.target.value)}
+                          placeholder={t("cards.exampleRomanPh")}
+                          dir="ltr"
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-indigo-400"
                         />
                         <input
                           value={form.example_fa ?? ""}

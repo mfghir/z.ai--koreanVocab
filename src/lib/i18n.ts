@@ -180,7 +180,14 @@ const fa = {
 
   "cards.search": "جست‌وجو در کارت‌ها…",
   "cards.noResult": "چیزی پیدا نشد.",
+  "cards.exampleRomanPh": "پین‌یین / تلفظ جمله",
+  "ai.lookupPh": "جست‌وجوی واژه — حرف چینی، پین‌یین یا معنی…",
+  "ai.lookupNone": "چیزی پیدا نشد — با هوش مصنوعی بساز ↓",
   "prog.settings": "تنظیمات",
+  "prog.theme": "تم",
+  "theme.light": "روشن ☀️",
+  "theme.dark": "تاریک 🌙",
+  "theme.system": "سیستم 🖥️",
 };
 
 export type TKey = keyof typeof fa;
@@ -352,7 +359,14 @@ const en: Record<TKey, string> = {
 
   "cards.search": "Search cards…",
   "cards.noResult": "No matches.",
+  "cards.exampleRomanPh": "Pinyin / reading of the example",
+  "ai.lookupPh": "Look up a word — hanzi, pinyin or meaning…",
+  "ai.lookupNone": "No word found — create it with AI ↓",
   "prog.settings": "Settings",
+  "prog.theme": "Theme",
+  "theme.light": "Light ☀️",
+  "theme.dark": "Dark 🌙",
+  "theme.system": "System 🖥️",
 };
 
 const zh: Record<TKey, string> = {
@@ -522,7 +536,14 @@ const zh: Record<TKey, string> = {
 
   "cards.search": "搜索卡片…",
   "cards.noResult": "没有匹配的结果。",
+  "cards.exampleRomanPh": "例句拼音",
+  "ai.lookupPh": "查词 — 汉字、拼音或释义…",
+  "ai.lookupNone": "没找到 — 用 AI 创建 ↓",
   "prog.settings": "设置",
+  "prog.theme": "主题",
+  "theme.light": "浅色 ☀️",
+  "theme.dark": "深色 🌙",
+  "theme.system": "系统 🖥️",
 };
 
 const ko: Record<TKey, string> = {
@@ -692,7 +713,14 @@ const ko: Record<TKey, string> = {
 
   "cards.search": "카드 검색…",
   "cards.noResult": "검색 결과가 없어요.",
+  "cards.exampleRomanPh": "예문 발음 표기",
+  "ai.lookupPh": "단어 찾기 — 한자 · 발음 · 뜻…",
+  "ai.lookupNone": "찾지 못했어요 — AI로 만들어 보세요 ↓",
   "prog.settings": "설정",
+  "prog.theme": "테마",
+  "theme.light": "라이트 ☀️",
+  "theme.dark": "다크 🌙",
+  "theme.system": "시스템 🖥️",
 };
 
 export const translations: Record<UiLang, Record<TKey, string>> = { fa, en, zh, ko };

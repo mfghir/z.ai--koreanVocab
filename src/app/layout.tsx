@@ -40,6 +40,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fa" dir="rtl" className={`${vazir.variable} ${kr.variable}`}>
       <body className="min-h-dvh antialiased">
+        {/* apply the saved theme before first paint (no flash of the wrong theme) */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var t=localStorage.getItem('wl_theme')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);var e=document.documentElement;e.classList.toggle('dark',d);e.style.colorScheme=d?'dark':'light';}catch(e){}})();",
+          }}
+        />
         <I18nProvider>
           <main className="mx-auto w-full max-w-3xl px-4 pb-24 pt-5">{children}</main>
           <BottomNav />

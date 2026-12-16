@@ -310,3 +310,30 @@ export async function getZAI(): Promise<MinimalZai | null> {
   cached = clients.length ? composite(clients) : null;
   return cached;
 }
+
+/** Z.ai text-to-speech — returns the raw audio Response, or null when no Z.ai provider
+ *  is configured (Gemini has no TTS). Used by /api/tts so words can be spoken even on
+ *  phones that ship no speech-synthesis voice for the language (e.g. Chinese). */
+export async function serverTts(input: string, voice = "tongtong", responseFormat = "wav"): Promise<Response | null> {
+  const baseUrl = process.env.ZAI_BASE_URL;
+  const apiKey = process.env.ZAI_API_KEY;
+  try {
+    if (baseUrl && apiKey) {
+      return await fetch(`${baseUrl.replace(/\/+$/, "")}/audio/tts`, {
+        method: "POST",
+        headers: headers(apiKey),
+        body: JSON.stringify({ input, voice, response_format: responseFormat }),
+      });
+    }
+    if (!baseUrl && !apiKey) {
+      const zai = (await ZAI.create()) as unknown as {
+        audio?: { tts?: { create: (b: AnyObj) => Promise<Response> } };
+      };
+      const r = await zai?.audio?.tts?.create({ input, voice, response_format: responseFormat });
+      if (r) return r;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}

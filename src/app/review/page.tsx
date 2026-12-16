@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Flashcard from "@/components/Flashcard";
+import LangSelect from "@/components/LangSelect";
 import { useI18n } from "@/components/I18nProvider";
 import { allDecks, cardsForDeck, deckLangOf, smartDeck, smartOrder, shuffled } from "@/lib/data";
 import { deckDisplayName } from "@/lib/i18n";
@@ -93,12 +94,22 @@ function ReviewInner() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-extrabold text-slate-800">{t("review.title")}</h1>
-        <p className="text-xs text-slate-400">
-          {t("review.hint")}
-          {!audioOk && <span className="text-amber-500"> {t("review.noVoice")}</span>}
-        </p>
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-extrabold text-slate-800">{t("review.title")}</h1>
+          <p className="text-xs text-slate-400">
+            {t("review.hint")}
+            {!audioOk && <span className="text-amber-500"> {t("review.noVoice")}</span>}
+          </p>
+        </div>
+        {/* switching language jumps to its smart deck */}
+        <LangSelect
+          value={cl}
+          onChange={(code) => {
+            setDeckId(`smart:${code}`);
+            setIdx(0);
+          }}
+        />
       </header>
 
       {/* deck chips */}

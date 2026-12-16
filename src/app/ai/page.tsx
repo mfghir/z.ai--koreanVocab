@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import LangSelect from "@/components/LangSelect";
 import { useI18n } from "@/components/I18nProvider";
-import { addCustomLang, allContentLangs, deleteDeck, getDecks, getContentLang, saveDeck } from "@/lib/storage";
+import { smartPool } from "@/lib/data";
+import { allContentLangs, deleteDeck, getDecks, getContentLang, saveDeck } from "@/lib/storage";
+import { compactText, matchesQuery, normText } from "@/lib/search";
 import { cropDataUrl, fileToResizedDataUrl, shrinkDataUrl } from "@/lib/media";
-import type { CustomDeck, PackLang } from "@/lib/types";
+import type { Card, CustomDeck, PackLang } from "@/lib/types";
 
 interface DraftCard {
   korean: string;
@@ -14,6 +17,8 @@ interface DraftCard {
   persian?: string;
   example_ko?: string;
   example_fa?: string;
+  /** pinyin of the example sentence — Chinese cards */
+  example_roman?: string;
   emoji?: string;
   img?: string;
   illustrating?: boolean;
@@ -43,6 +48,7 @@ export default function AiPage() {
   const [saveTarget, setSaveTarget] = useState(""); // "" = create a new deck
   const [decks, setDecks] = useState<CustomDeck[]>([]);
   const [langs, setLangs] = useState<{ code: PackLang; label: string; flag: string }[]>([]);
+  const [lookup, setLookup] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -50,6 +56,29 @@ export default function AiPage() {
     setDeckLang(getContentLang());
     setLangs(allContentLangs());
   }, []);
+
+  // dictionary lookup across every word of the selected language (hanzi, pinyin, meaning…)
+  const lookResults = useMemo(() => {
+    const q = normText(lookup);
+    const qc = compactText(lookup);
+    if (!q) return [] as Card[];
+    const pool = smartPool(deckLang);
+    const out: Card[] = [];
+    for (const c of pool) {
+      if (
+        matchesQuery(c.korean, q, qc) ||
+        matchesQuery(c.roman, q, qc) ||
+        matchesQuery(c.english, q, qc) ||
+        matchesQuery(c.persian, q, qc) ||
+        matchesQuery(c.example_ko, q, qc) ||
+        matchesQuery(c.example_roman, q, qc)
+      ) {
+        out.push(c);
+        if (out.length >= 40) break;
+      }
+    }
+    return out;
+  }, [lookup, deckLang]);
 
   function langLabel(code: PackLang): string {
     const l = langs.find((x) => x.code === code);
@@ -87,37 +116,6 @@ export default function AiPage() {
     return () => window.removeEventListener("paste", onPaste);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  /** Content-language select in the corner: built-ins + user languages + "add language". */
-  function LangSelect({ value, onChange }: { value: PackLang; onChange: (code: PackLang) => void }) {
-    return (
-      <select
-        value={value}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (v !== "__add") {
-            onChange(v);
-            return;
-          }
-          const name = window.prompt(t("home.newLangPrompt") ?? "") ?? "";
-          const lang = name.trim() ? addCustomLang(name.trim()) : null;
-          setLangs(allContentLangs());
-          if (lang) {
-            onChange(lang.code);
-            setStatus(t("home.newLangAdded", { name: lang.label }));
-          }
-        }}
-        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm outline-none focus:border-indigo-400"
-      >
-        {langs.map((l) => (
-          <option key={l.code} value={l.code}>
-            {l.flag} {l.label}
-          </option>
-        ))}
-        <option value="__add">{t("home.langAdd")}</option>
-      </select>
-    );
-  }
 
   async function generate() {
     setBusy(true);
@@ -242,6 +240,44 @@ export default function AiPage() {
           <LangSelect value={deckLang} onChange={(code) => { setDeckLang(code); setSaveTarget(""); }} />
         </div>
       </header>
+
+      {/* dictionary lookup — find any word of this language by hanzi, pinyin or meaning */}
+      <section className="rounded-2xl bg-white p-3 shadow-sm">
+        <div className="relative">
+          <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-sm text-slate-400">🔍</span>
+          <input
+            value={lookup}
+            onChange={(e) => setLookup(e.target.value)}
+            placeholder={t("ai.lookupPh")}
+            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-3 ps-9 text-sm outline-none transition focus:border-indigo-400"
+          />
+        </div>
+        {lookup.trim() && (
+          <div className="mt-2 flex max-h-56 flex-col gap-1 overflow-y-auto">
+            {lookResults.length === 0 ? (
+              <p className="py-2 text-center text-xs text-slate-400">{t("ai.lookupNone")}</p>
+            ) : (
+              lookResults.map((c) => (
+                <div key={c.key} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
+                  <div className="min-w-0">
+                    <p dir="ltr" className="font-kr text-start text-sm font-bold text-slate-800">
+                      {c.korean}
+                    </p>
+                    {c.roman && (
+                      <p dir="ltr" className="text-start text-[11px] text-slate-400">
+                        {c.roman}
+                      </p>
+                    )}
+                  </div>
+                  <p dir="auto" className="max-w-[55%] truncate text-xs text-slate-500">
+                    {c.persian || c.english || "—"}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </section>
 
       {/* tabs */}
       <div className="grid grid-cols-2 gap-1 rounded-2xl bg-white p-1 shadow-sm">
@@ -408,9 +444,10 @@ export default function AiPage() {
                   />
                 </div>
                 {c.example_ko && (
-                  <p dir="ltr" className="font-kr mt-2 truncate text-[11px] text-slate-400">
-                    {c.example_ko}
-                  </p>
+                  <div dir="ltr" className="mt-2 truncate text-[11px] text-slate-400">
+                    <span className="font-kr">{c.example_ko}</span>
+                    {c.example_roman && <span className="italic"> — {c.example_roman}</span>}
+                  </div>
                 )}
               </div>
             ))}

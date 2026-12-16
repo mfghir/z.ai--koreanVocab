@@ -13,6 +13,8 @@ export interface VocabEntry {
   persian: string;
   example_ko: string;
   example_fa: string;
+  /** pinyin (romanization) of the example sentence — used by the Chinese pack */
+  example_roman?: string;
   emoji: string;
   lang?: PackLang;
 }
@@ -28,6 +30,8 @@ export interface Card {
   persian?: string;
   example_ko?: string;
   example_fa?: string;
+  /** pinyin (romanization) of the example sentence — Chinese cards */
+  example_roman?: string;
   emoji?: string;
   /** Inline image data URI (built-in illustration or AI-generated) */
   img?: string;
@@ -84,6 +88,8 @@ export interface CustomDeck {
     persian?: string;
     example_ko?: string;
     example_fa?: string;
+    /** pinyin (romanization) of the example sentence — Chinese cards */
+    example_roman?: string;
     emoji?: string;
     img?: string;
   }[];

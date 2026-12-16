@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import LangSelect from "@/components/LangSelect";
 import ProgressRing from "@/components/ProgressRing";
 import { useI18n } from "@/components/I18nProvider";
 import { allDecks, smartPool } from "@/lib/data";
 import { deckDisplayName, localeOf } from "@/lib/i18n";
-import { addCustomLang, allContentLangs, getContentLang, getProgress, getQuizHistory, getStreak, getActivityDays, resetAll, saveContentLang } from "@/lib/storage";
+import { allContentLangs, getContentLang, getProgress, getQuizHistory, getStreak, getActivityDays, resetAll } from "@/lib/storage";
+import { getTheme, setTheme, type ThemeChoice } from "@/lib/theme";
 import type { UiLang } from "@/lib/i18n";
 import type { PackLang } from "@/lib/types";
 import type { CardProgress, QuizRecord } from "@/lib/types";
@@ -20,6 +22,7 @@ export default function ProgressPage() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [cl, setCl] = useState<PackLang>("ko");
   const [langs, setLangs] = useState<{ code: PackLang; label: string; flag: string }[]>([]);
+  const [themeChoice, setThemeChoice] = useState<ThemeChoice>("system");
 
   useEffect(() => {
     setProgress(getProgress());
@@ -28,6 +31,7 @@ export default function ProgressPage() {
     setActiveDays(getActivityDays());
     setCl(getContentLang());
     setLangs(allContentLangs());
+    setThemeChoice(getTheme());
   }, []);
 
   // stats of ONLY the selected content language
@@ -64,22 +68,6 @@ export default function ProgressPage() {
   // cross-language totals (shared, not per language)
   const seenTotal = useMemo(() => Object.values(progress).filter((p) => p.s > 0).length, [progress]);
 
-  function pickLang(code: PackLang) {
-    setCl(code);
-    saveContentLang(code);
-  }
-
-  function onLangSelect(code: string) {
-    if (code !== "__add") {
-      pickLang(code);
-      return;
-    }
-    const name = window.prompt(t("home.newLangPrompt") ?? "") ?? "";
-    const created = name.trim() ? addCustomLang(name.trim()) : null;
-    setLangs(allContentLangs());
-    if (created) pickLang(created.code);
-  }
-
   function faDate(ts: number): string {
     try {
       return new Intl.DateTimeFormat(localeOf(lang), { dateStyle: "short" }).format(new Date(ts));
@@ -105,18 +93,7 @@ export default function ProgressPage() {
           <p className="mt-1 text-xs text-slate-400">{t("prog.syncNote")}</p>
         </div>
         {/* content-language select — corner of the page */}
-        <select
-          value={cl}
-          onChange={(e) => onLangSelect(e.target.value)}
-          className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm outline-none focus:border-indigo-400"
-        >
-          {langs.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.flag} {l.label}
-            </option>
-          ))}
-          <option value="__add">{t("home.langAdd")}</option>
-        </select>
+        <LangSelect value={cl} onChange={setCl} />
       </header>
 
       {/* progress of the selected language only */}
@@ -221,6 +198,27 @@ export default function ProgressPage() {
           <span className="text-xs text-slate-400 transition group-open:rotate-180">▾</span>
         </summary>
         <div className="mt-4 flex flex-col gap-4">
+          <div>
+            <p className="mb-2 text-xs font-bold text-slate-500">{t("prog.theme")}</p>
+            <div className="flex flex-wrap gap-2">
+              {(["system", "light", "dark"] as ThemeChoice[]).map((mode) => (
+                <button
+                  key={mode}
+                  onClick={() => {
+                    setTheme(mode);
+                    setThemeChoice(mode);
+                  }}
+                  className={`rounded-full px-3.5 py-2 text-xs font-bold transition ${
+                    themeChoice === mode
+                      ? "bg-indigo-600 text-white shadow shadow-indigo-200"
+                      : "bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:ring-indigo-300"
+                  }`}
+                >
+                  {mode === "system" ? t("theme.system") : mode === "light" ? t("theme.light") : t("theme.dark")}
+                </button>
+              ))}
+            </div>
+          </div>
           <div>
             <p className="mb-2 text-xs font-bold text-slate-500">{t("prog.language")}</p>
             <div className="flex flex-wrap gap-2">

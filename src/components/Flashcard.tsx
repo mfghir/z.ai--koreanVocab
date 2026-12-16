@@ -109,9 +109,14 @@ export default function Flashcard(props: Props) {
             )}
             {card.example_ko && (
               <div className="rounded-2xl bg-white/80 p-3">
-                <div dir="ltr" className="font-kr text-right text-base leading-relaxed text-slate-800">
+                  <div dir="ltr" className="font-kr text-right text-base leading-relaxed text-slate-800">
                   {card.example_ko}
                 </div>
+                {card.example_roman && (
+                  <div dir="ltr" className="text-center text-xs italic leading-relaxed text-slate-400">
+                    {card.example_roman}
+                  </div>
+                )}
                 {card.example_fa && (
                   <div className="mt-2 border-t border-dashed border-slate-200 pt-2 text-sm text-slate-600">
                     {card.example_fa}

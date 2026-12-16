@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import LangSelect from "@/components/LangSelect";
 import ProgressRing from "@/components/ProgressRing";
 import { useI18n } from "@/components/I18nProvider";
 import { allDecks, smartDeck, smartPool } from "@/lib/data";
 import { deckDisplayName } from "@/lib/i18n";
-import { allContentLangs, addCustomLang, getActivityDays, getContentLang, getProgress, getQuizHistory, getStreak, saveContentLang } from "@/lib/storage";
+import { getActivityDays, getContentLang, getProgress, getQuizHistory, getStreak } from "@/lib/storage";
 import type { Deck, PackLang, QuizRecord } from "@/lib/types";
 
 interface Stats {
@@ -60,11 +61,9 @@ export default function HomePage() {
   const { t, num } = useI18n();
   const [stats, setStats] = useState<Stats | null>(null);
   const [cl, setCl] = useState<PackLang>("ko");
-  const [langs, setLangs] = useState<{ code: PackLang; label: string; flag: string }[]>([]);
 
   useEffect(() => {
     setCl(getContentLang());
-    setLangs(allContentLangs());
   }, []);
 
   // recompute stats whenever the selected language changes
@@ -105,22 +104,6 @@ export default function HomePage() {
   const dayDecks = useMemo(() => allDecks().filter((d) => d.kind === "day" && (d.lang ?? "ko") === cl), [cl]);
   const customs = useMemo(() => allDecks().filter((d) => d.kind === "custom" && (d.lang ?? "ko") === cl), [cl]);
 
-  function pick(lang: PackLang) {
-    setCl(lang);
-    saveContentLang(lang);
-  }
-
-  function onLangSelect(code: string) {
-    if (code !== "__add") {
-      pick(code);
-      return;
-    }
-    const name = window.prompt(t("home.newLangPrompt") ?? "") ?? "";
-    const created = name.trim() ? addCustomLang(name.trim()) : null;
-    setLangs(allContentLangs());
-    if (created) pick(created.code);
-  }
-
   return (
     <div className="flex flex-col gap-6">
       {/* content language — compact select in the corner + my-cards shortcut */}
@@ -133,18 +116,7 @@ export default function HomePage() {
           >
             🗂 {t("nav.cards")}
           </Link>
-          <select
-            value={cl}
-            onChange={(e) => onLangSelect(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm outline-none focus:border-indigo-400"
-          >
-            {langs.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.flag} {l.label}
-              </option>
-            ))}
-            <option value="__add">{t("home.langAdd")}</option>
-          </select>
+          <LangSelect value={cl} onChange={setCl} />
         </div>
       </div>
 

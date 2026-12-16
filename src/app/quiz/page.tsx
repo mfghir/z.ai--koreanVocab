@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import LangSelect from "@/components/LangSelect";
 import { useI18n } from "@/components/I18nProvider";
 import { allDecks, cardsForDeck, deckLangOf, smartPool } from "@/lib/data";
 import { deckDisplayName, langFlag, meaningOf } from "@/lib/i18n";
@@ -94,9 +95,19 @@ function QuizInner() {
     const pool = poolFor(deckId);
     return (
       <div className="flex flex-col gap-5">
-        <header>
-          <h1 className="text-xl font-extrabold text-slate-800">{t("quiz.title")}</h1>
-          <p className="mt-1 text-xs text-slate-400">{t("quiz.subtitle")}</p>
+        <header className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl font-extrabold text-slate-800">{t("quiz.title")}</h1>
+            <p className="mt-1 text-xs text-slate-400">{t("quiz.subtitle")}</p>
+          </div>
+          {/* switching language scopes the quiz to it; a deck of another language resets to "all" */}
+          <LangSelect
+            value={cl}
+            onChange={(code) => {
+              setCl(code);
+              if (deckId !== "all" && deckLangOf(deckId) !== code) setDeckId("all");
+            }}
+          />
         </header>
 
         <section className="rounded-2xl bg-white p-4 shadow-sm">

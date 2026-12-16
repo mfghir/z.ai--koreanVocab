@@ -7,28 +7,32 @@ export const maxDuration = 300;
  *  compatibility with the Card type — they simply hold the headword / example of the target
  *  language selected by the user. Unknown (user-added) languages fall back to a generic
  *  spec built from the language's display name. */
-const LANG_SPECS: Record<string, { teacher: string; headword: string; roman: string; example: string }> = {
+const LANG_SPECS: Record<string, { teacher: string; headword: string; roman: string; example: string; exampleRoman: string }> = {
   ko: {
     teacher: "an expert Korean language teacher building flashcards for a Persian-speaking learner",
     headword: '"korean" MUST be the word in Hangul. Keep particles/grammar exactly as in the source (e.g. "실력이 늘다").',
     roman: '"roman" is the Revised Romanization of the word.',
     example: '"example_ko" is a short natural Korean sentence (요-style polite) using the word.',
+    exampleRoman: 'Omit "example_roman" (only Chinese flashcards use that field).',
   },
   zh: {
     teacher: "an expert Chinese language teacher building flashcards for a Persian-speaking learner",
     headword: '"korean" MUST be the word in Simplified Chinese characters (Hanzi), e.g. "复习". Include measure words/classifiers when the source has them.',
     roman: '"roman" is the Hanyu Pinyin of the word WITH tone marks (e.g. "fùxí").',
     example: '"example_ko" is a short natural Chinese sentence using the word.',
+    exampleRoman:
+      '"example_roman" is the Hanyu Pinyin of the whole example sentence WITH tone marks (e.g. "wǒ měitiān dōu fùxí Hànyǔ.") — it is required on every card.',
   },
   en: {
     teacher: "an expert English language teacher building flashcards for a Persian-speaking learner",
     headword: '"korean" MUST be the English word or phrase exactly as spelled in the source (e.g. "review").',
     roman: '"roman" is the IPA phonetic transcription in slashes (e.g. "/rɪˈvjuː/"); leave it empty only if you truly cannot transcribe it.',
     example: '"example_ko" is a short natural English sentence using the word.',
+    exampleRoman: 'Omit "example_roman" (only Chinese flashcards use that field).',
   },
 };
 
-function specFor(lang: string, langName?: string): { teacher: string; headword: string; roman: string; example: string } {
+function specFor(lang: string, langName?: string): { teacher: string; headword: string; roman: string; example: string; exampleRoman: string } {
   const known = LANG_SPECS[lang];
   if (known) return known;
   // user-added language — derive a generic spec from its display name (strip flag emoji)
@@ -43,10 +47,11 @@ function specFor(lang: string, langName?: string): { teacher: string; headword: 
     headword: `"korean" MUST be the word in ${name}, exactly as spelled in the source (keep the native script).`,
     roman: '"roman" is a simple Latin transliteration of the word (leave it empty if the word is already in Latin script).',
     example: `"example_ko" is a short natural ${name} sentence using the word.`,
+    exampleRoman: 'Omit "example_roman" unless the language is normally written in Chinese characters.',
   };
 }
 
-function systemPrompt(spec: { teacher: string; headword: string; roman: string; example: string }): string {
+function systemPrompt(spec: { teacher: string; headword: string; roman: string; example: string; exampleRoman: string }): string {
   const s = spec;
   return `You are ${s.teacher}.
 The user gives you either raw text (a word list, a topic, or a paragraph) or an image (a photo of textbook/flashcard pages).
@@ -58,6 +63,7 @@ Rules:
 - "english" is a short English meaning of the word.
 - "persian" must be natural, colloquial Persian (not word-by-word translation). Use ؛ to separate multiple senses.
 - ${s.example} The field name "example_ko" is a legacy name — write the sentence in the TARGET LANGUAGE.
+- ${s.exampleRoman}
 - CRITICAL — scripts: "korean" and "example_ko" MUST be written in the TARGET language's own script. NEVER put Persian text there (Persian belongs ONLY in "persian" and "example_fa") and never an English sentence (English belongs only in "english").
 - "example_fa" is the Persian translation of that sentence (omit the final period before translating naturally).
 - "emoji": exactly one relevant emoji character for the meaning.
@@ -71,6 +77,7 @@ Rules:
     "english": "English meaning",
     "persian": "معنی فارسی روان",
     "example_ko": "<a short sentence, in the target language's script>",
+    "example_roman": "pinyin of the example sentence with tone marks (Chinese only — omit for other languages)",
     "example_fa": "ترجمه فارسی جمله",
     "emoji": "🌍"
   }
@@ -84,6 +91,8 @@ interface GenCard {
   persian?: string;
   example_ko?: string;
   example_fa?: string;
+  /** pinyin of the example sentence — Chinese cards */
+  example_roman?: string;
   emoji?: string;
   /** [x1, y1, x2, y2] normalized 0–1000 — picture region of this word in the uploaded sheet */
   bbox?: number[] | null;
@@ -131,6 +140,7 @@ function sanitize(cards: GenCard[]): GenCard[] {
       persian: typeof c.persian === "string" ? c.persian.trim() : undefined,
       example_ko: typeof c.example_ko === "string" ? c.example_ko.trim() : undefined,
       example_fa: typeof c.example_fa === "string" ? c.example_fa.trim() : undefined,
+      example_roman: typeof c.example_roman === "string" ? c.example_roman.trim() : undefined,
       emoji: typeof c.emoji === "string" && c.emoji.trim() ? [...c.emoji.trim()][0] : undefined,
       bbox: cleanBbox(c.bbox),
     }));
@@ -196,7 +206,8 @@ export async function POST(req: NextRequest) {
                   "take the meanings and example sentences shown, and fill in any missing fields yourself. " +
                   "For EVERY extracted word you MUST fill roman, english, persian, example_ko, example_fa and emoji, even when they are not visible in the image. " +
                   `"example_ko" MUST be a natural sentence WRITTEN IN ${langLabel} using the word — never copy the Persian meaning into it; the Persian translation of the sentence goes to "example_fa". ` +
-                  '"roman" must use the target language\'s standard romanization (Hanyu Pinyin WITH tone marks for Chinese, Revised Romanization for Korean, IPA for English); produce it yourself when it is not visible in the image.\n' +
+                  '"roman" must use the target language\'s standard romanization (Hanyu Pinyin WITH tone marks for Chinese, Revised Romanization for Korean, IPA for English); produce it yourself when it is not visible in the image. ' +
+                  'For Chinese, "example_roman" must be the Hanyu Pinyin of the example sentence with tone marks — produce it yourself; for other languages omit "example_roman".\n' +
                   'ADDITIONAL TASK — pictures: for every card also return "bbox": [x1, y1, x2, y2], four integers from 0 to 1000, ' +
                   "the bounding box of the illustration/picture region that belongs to this word in the provided image " +
                   "(normalized to the image width and height, origin at the top-left). " +

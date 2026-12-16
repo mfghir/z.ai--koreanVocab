@@ -13,6 +13,125 @@ body {
   background: #f4f5fb;
 }
 
+/* ---- dark theme (toggled with <html class="dark"> from settings) ---- */
+html.dark {
+  color-scheme: dark;
+}
+html.dark body {
+  background: #0b1220;
+}
+
+/* surfaces */
+html.dark .bg-white,
+html.dark .bg-white\/80,
+html.dark .bg-white\/60 {
+  background-color: #1e293b !important;
+}
+html.dark .bg-white\/90 {
+  background-color: rgba(15, 23, 42, 0.92) !important;
+}
+html.dark .bg-slate-50 {
+  background-color: #101a2e !important;
+}
+html.dark .bg-slate-100 {
+  background-color: #263148 !important;
+}
+html.dark .bg-slate-200 {
+  background-color: #33415c !important;
+}
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/60,
+html.dark .bg-indigo-50\/40 {
+  background-color: #1d2544 !important;
+}
+html.dark .bg-indigo-100 {
+  background-color: #27305c !important;
+}
+html.dark .bg-emerald-50 {
+  background-color: #0d2b23 !important;
+}
+html.dark .bg-rose-50 {
+  background-color: #3a1622 !important;
+}
+html.dark .bg-violet-50 {
+  background-color: #2a1f45 !important;
+}
+html.dark .bg-violet-100 {
+  background-color: #2e2450 !important;
+}
+html.dark .bg-rose-100 {
+  background-color: #45192a !important;
+}
+html.dark .bg-amber-50 {
+  background-color: #3a2c10 !important;
+}
+
+/* text */
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-slate-700 {
+  color: #f1f5f9 !important;
+}
+html.dark .text-slate-600,
+html.dark .text-slate-500 {
+  color: #cbd5e1 !important;
+}
+html.dark .text-slate-400 {
+  color: #94a3b8 !important;
+}
+html.dark .text-indigo-600,
+html.dark .text-indigo-700,
+html.dark .text-indigo-500 {
+  color: #a5b4fc !important;
+}
+html.dark .text-emerald-600,
+html.dark .text-emerald-500 {
+  color: #6ee7b7 !important;
+}
+html.dark .text-rose-500,
+html.dark .text-rose-600 {
+  color: #fda4af !important;
+}
+html.dark .text-violet-500,
+html.dark .text-violet-600,
+html.dark .text-violet-700 {
+  color: #c4b5fd !important;
+}
+html.dark .text-amber-500,
+html.dark .text-amber-700 {
+  color: #fcd34d !important;
+}
+
+/* borders & rings */
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-indigo-100,
+html.dark .border-indigo-200,
+html.dark .border-rose-100,
+html.dark .border-rose-200 {
+  border-color: #334155 !important;
+}
+html.dark .border-emerald-300 {
+  border-color: #34d399 !important;
+}
+html.dark .border-rose-300 {
+  border-color: #fb7185 !important;
+}
+html.dark .ring-slate-200,
+html.dark .ring-indigo-200,
+html.dark .ring-indigo-300,
+html.dark .ring-emerald-200,
+html.dark .ring-rose-200,
+html.dark .ring-violet-200,
+html.dark .ring-violet-300 {
+  --tw-ring-color: #334155 !important;
+}
+
+/* flip-card back: dark gradient instead of indigo-50→violet-50 */
+html.dark .flip-back {
+  background: linear-gradient(to bottom right, #1d2544, #2a1f45) !important;
+}
+
 /* Korean typeface */
 .font-kr {
   font-family: var(--font-kr), "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
