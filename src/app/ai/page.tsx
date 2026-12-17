@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import LangSelect from "@/components/LangSelect";
 import { useI18n } from "@/components/I18nProvider";
 import { smartPool } from "@/lib/data";
-import { allContentLangs, deleteDeck, getDecks, getContentLang, saveDeck } from "@/lib/storage";
+import { allContentLangs, getDecks, getContentLang, saveDeck } from "@/lib/storage";
 import { compactText, matchesQuery, normText } from "@/lib/search";
 import { cropDataUrl, fileToResizedDataUrl, shrinkDataUrl } from "@/lib/media";
 import type { Card, CustomDeck, PackLang } from "@/lib/types";
@@ -222,11 +221,6 @@ export default function AiPage() {
     setText("");
     setImage(null);
     setSaveTarget("");
-  }
-
-  function removeDeck(id: string) {
-    deleteDeck(id);
-    setDecks(getDecks());
   }
 
   return (
@@ -455,48 +449,6 @@ export default function AiPage() {
           <button onClick={save} className="rounded-2xl bg-emerald-500 py-3 text-sm font-extrabold text-white shadow transition active:scale-95">
             {t("ai.saveDeck", { n: num(drafts.length) })}
           </button>
-        </section>
-      )}
-
-      {/* saved decks */}
-      {decks.length > 0 && (
-        <section className="rounded-3xl bg-white p-4 shadow-sm">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-extrabold text-slate-700">{t("ai.myDecks")}</h2>
-            <Link
-              href="/cards"
-              className="rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-bold text-slate-600 transition active:scale-95"
-            >
-              {t("cards.edit")} / {t("cards.delete")} ←
-            </Link>
-          </div>
-          <ul className="flex flex-col gap-2">
-            {decks.map((d) => (
-              <li key={d.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2.5">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-slate-700">{d.name}</p>
-                  <p className="text-[11px] text-slate-400">{t("ai.cardsUnit", { n: num(d.cards.length) })}</p>
-                </div>
-                <div className="flex shrink-0 gap-1.5">
-                  <Link
-                    href={`/review?deck=custom:${d.id}`}
-                    className="rounded-full bg-indigo-50 px-3 py-1.5 text-[11px] font-bold text-indigo-600"
-                  >
-                    {t("ai.review")}
-                  </Link>
-                  <Link
-                    href={`/quiz?deck=custom:${d.id}`}
-                    className="rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-600"
-                  >
-                    {t("ai.quiz")}
-                  </Link>
-                  <button onClick={() => removeDeck(d.id)} className="rounded-full bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-500">
-                    ✕
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
         </section>
       )}
 

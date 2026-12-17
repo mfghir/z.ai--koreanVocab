@@ -106,18 +106,10 @@ export default function HomePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* content language — compact select in the corner + my-cards shortcut */}
+      {/* content language — LangSelect carries the 🗂 my-cards shortcut on every tab */}
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-bold text-slate-500">{t("home.contentLang")}</span>
-        <div className="flex items-center gap-2">
-          <Link
-            href="/cards"
-            className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-indigo-600 shadow-sm transition active:scale-95"
-          >
-            🗂 {t("nav.cards")}
-          </Link>
-          <LangSelect value={cl} onChange={setCl} />
-        </div>
+        <LangSelect value={cl} onChange={setCl} />
       </div>
 
       {/* hero */}

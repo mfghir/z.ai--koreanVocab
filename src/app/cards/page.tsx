@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import LangSelect from "@/components/LangSelect";
 import { useI18n } from "@/components/I18nProvider";
-import { allContentLangs, deleteDeck, getDecks, getContentLang, saveDeck } from "@/lib/storage";
+import { allContentLangs, deleteDeck, getDecks, getContentLang, getProgress, saveDeck, saveProgress } from "@/lib/storage";
 import { compactText, matchesQuery, normText } from "@/lib/search";
 import type { CustomDeck, PackLang } from "@/lib/types";
 
@@ -18,6 +18,8 @@ export default function CardsPage() {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<{ deckId: string; index: number } | null>(null);
   const [form, setForm] = useState<CardRow | null>(null);
+  /** "" = keep the card in its current deck; otherwise the id of the deck to move it into */
+  const [moveTo, setMoveTo] = useState("");
   const [status, setStatus] = useState("");
 
   useEffect(() => {
@@ -59,6 +61,7 @@ export default function CardsPage() {
   function startEdit(deckId: string, index: number, card: CardRow) {
     setEditing({ deckId, index });
     setForm({ ...card });
+    setMoveTo("");
   }
 
   function cancelEdit() {
@@ -66,20 +69,30 @@ export default function CardsPage() {
     setForm(null);
   }
 
-  function persistDeck(deckId: string, cards: CustomDeck["cards"]) {
-    const deck = decks.find((d) => d.id === deckId);
-    if (!deck) return;
-    saveDeck({ ...deck, cards });
-    setDecks(getDecks());
-  }
-
   function saveEdit() {
     if (!editing || !form?.korean?.trim()) return;
     const deck = decks.find((d) => d.id === editing.deckId);
     if (!deck) return;
-    const cards = [...deck.cards];
-    cards[editing.index] = { ...form, korean: form.korean.trim() };
-    persistDeck(editing.deckId, cards);
+    const card = { ...form, korean: form.korean.trim() };
+    const target = moveTo && moveTo !== deck.id ? decks.find((d) => d.id === moveTo) : null;
+    if (target) {
+      // move the card to another deck and carry its progress over to the new key
+      const oldKey = `u${deck.id}:${editing.index}`;
+      const newKey = `u${target.id}:${target.cards.length}`;
+      saveDeck({ ...deck, cards: deck.cards.filter((_, i) => i !== editing.index) });
+      saveDeck({ ...target, cards: [...target.cards, card] });
+      const p = getProgress();
+      if (p[oldKey]) {
+        p[newKey] = p[oldKey];
+        delete p[oldKey];
+        saveProgress(p);
+      }
+    } else {
+      const cards = [...deck.cards];
+      cards[editing.index] = card;
+      saveDeck({ ...deck, cards });
+    }
+    setDecks(getDecks());
     cancelEdit();
     setStatus(t("cards.saved"));
   }
@@ -88,10 +101,21 @@ export default function CardsPage() {
     if (!window.confirm(t("cards.deleteCardQ"))) return;
     const deck = decks.find((d) => d.id === deckId);
     if (!deck) return;
-    persistDeck(
-      deckId,
-      deck.cards.filter((_, i) => i !== index)
-    );
+    saveDeck({ ...deck, cards: deck.cards.filter((_, i) => i !== index) });
+    // indexes after the removed card shift down — remap their progress keys too
+    const p = getProgress();
+    let remapped = false;
+    for (let i = index + 1; i < deck.cards.length; i++) {
+      const from = `u${deckId}:${i}`;
+      const to = `u${deckId}:${i - 1}`;
+      if (p[from]) {
+        p[to] = p[from];
+        delete p[from];
+        remapped = true;
+      }
+    }
+    if (remapped) saveProgress(p);
+    setDecks(getDecks());
   }
 
   function removeDeck(deckId: string) {
@@ -243,6 +267,22 @@ export default function CardsPage() {
                           className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-indigo-400"
                         />
                       </div>
+                      {decks.filter((d) => (d.lang ?? "ko") === cl && d.id !== deck.id).length > 0 && (
+                        <select
+                          value={moveTo}
+                          onChange={(e) => setMoveTo(e.target.value)}
+                          className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-bold text-slate-600 outline-none focus:border-indigo-400"
+                        >
+                          <option value="">📦 {t("cards.movePh")}</option>
+                          {decks
+                            .filter((d) => (d.lang ?? "ko") === cl && d.id !== deck.id)
+                            .map((d) => (
+                              <option key={d.id} value={d.id}>
+                                🗂 {d.name}
+                              </option>
+                            ))}
+                        </select>
+                      )}
                       <div className="mt-2 flex gap-2">
                         <button onClick={saveEdit} className="rounded-full bg-emerald-500 px-4 py-1.5 text-[11px] font-bold text-white transition active:scale-95">
                           ✓ {t("cards.save")}
