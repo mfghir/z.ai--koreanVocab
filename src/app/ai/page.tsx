@@ -42,6 +42,8 @@ export default function AiPage() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<DraftCard[] | null>(null);
+  /** latest drafts for closures that outlive a render (auto-illustration) */
+  const draftsRef = useRef<DraftCard[] | null>(null);
   const [deckName, setDeckName] = useState("");
   const [deckLang, setDeckLang] = useState<PackLang>("ko");
   const [saveTarget, setSaveTarget] = useState(""); // "" = create a new deck
@@ -55,6 +57,10 @@ export default function AiPage() {
     setDeckLang(getContentLang());
     setLangs(allContentLangs());
   }, []);
+
+  useEffect(() => {
+    draftsRef.current = drafts;
+  }, [drafts]);
 
   // dictionary lookup across every word of the selected language (hanzi, pinyin, meaning…)
   const lookResults = useMemo(() => {
@@ -151,6 +157,10 @@ export default function AiPage() {
           if (cropped) setDrafts((ds) => (ds ? ds.map((c, j) => (j === i ? { ...c, img: cropped } : c)) : ds));
         }
       }
+
+      // watercolor illustrations in every language — start automatically; the emoji
+      // stays only as a placeholder until each picture arrives
+      void autoIllustrate(cards.length);
     } catch (e) {
       setError(e instanceof Error ? e.message : t("ai.errorGeneric"));
     } finally {
@@ -167,7 +177,7 @@ export default function AiPage() {
   }
 
   async function illustrate(i: number) {
-    const card = drafts?.[i];
+    const card = draftsRef.current?.[i];
     if (!card?.korean) return;
     patch(i, "illustrating", "1");
     try {
@@ -196,6 +206,19 @@ export default function AiPage() {
         await new Promise((r) => setTimeout(r, 1500));
       }
     }
+  }
+
+  /** paint every draft that has no picture yet, one by one (gentle on the image API rate limits) */
+  async function autoIllustrate(count: number) {
+    setStatus(t("ai.illustrating"));
+    for (let i = 0; i < count; i++) {
+      const c = draftsRef.current?.[i];
+      if (c && !c.img && c.korean) {
+        await illustrate(i);
+        await new Promise((r) => setTimeout(r, 1200));
+      }
+    }
+    setStatus("");
   }
 
   function save() {
